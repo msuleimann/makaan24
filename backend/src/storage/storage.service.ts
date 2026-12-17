@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'crypto';
-import { mkdir, readdir, stat, unlink, writeFile } from 'fs/promises';
+import { access, mkdir, readdir, rename, stat, unlink, writeFile } from 'fs/promises';
 import { join, resolve } from 'path';
 import sharp from 'sharp';
 import { hmac, safeEqual } from '../common/crypto';
@@ -9,6 +9,9 @@ import { PrismaService } from '../prisma/prisma.service';
 
 const ALLOWED_MIME = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif']);
 const KEY_RE = /^[0-9a-f-]{36}\.webp$/;
+/** Smaller copies served on request (?w=): cards, phones and data-saver mode. Fixed sizes only. */
+export const IMAGE_WIDTHS = [480, 960] as const;
+const variantName = (key: string, w: number) => key.replace(/\.webp$/, `.w${w}.webp`);
 const MAX_INPUT_PIXELS = 40_000_000;
 const MIN_SIDE = 200;
 const MAX_CONCURRENT = 2;
@@ -102,12 +105,40 @@ export class StorageService implements OnModuleInit, OnModuleDestroy {
     return join(this.dir, storageKey);
   }
 
+  /**
+   * Path of a smaller copy (480 or 960 px wide), created on first request and kept next to the original.
+   * Other widths, or a failure, fall back to the original.
+   */
+  async variantPath(storageKey: string, width?: number) {
+    const original = this.path(storageKey);
+    if (!width || !(IMAGE_WIDTHS as readonly number[]).includes(width)) return original;
+    const target = join(this.dir, variantName(storageKey, width));
+    if (await access(target).then(() => true, () => false)) return target;
+    await this.acquire();
+    try {
+      const tmp = `${target}.${randomUUID()}.tmp`;
+      const data = await sharp(original, { limitInputPixels: MAX_INPUT_PIXELS })
+        .resize({ width, withoutEnlargement: true })
+        .webp({ quality: width <= 480 ? 68 : 74 })
+        .toBuffer();
+      await writeFile(tmp, data, { mode: 0o640 });
+      await rename(tmp, target);
+      return target;
+    } catch {
+      return original;
+    } finally {
+      this.release();
+    }
+  }
+
   async delete(storageKey: string): Promise<void> {
     if (!KEY_RE.test(storageKey)) return;
-    try {
-      await unlink(join(this.dir, storageKey));
-    } catch (err) {
-      if ((err as NodeJS.ErrnoException).code !== 'ENOENT') this.logger.warn(`Could not delete ${storageKey}`);
+    for (const name of [storageKey, ...IMAGE_WIDTHS.map((w) => variantName(storageKey, w))]) {
+      try {
+        await unlink(join(this.dir, name));
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException).code !== 'ENOENT') this.logger.warn(`Could not delete ${name}`);
+      }
     }
   }
 

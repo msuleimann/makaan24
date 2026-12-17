@@ -11,7 +11,8 @@ import { useAuth } from '@/lib/auth';
 import { errorMessage } from '@/lib/errors';
 import { formatDate, formatNumber, formatPrice, phoneDigits } from '@/lib/format';
 import { shortLocation } from '@/lib/listing-text';
-import type { Property } from '@/lib/types';
+import type { MapPosition, Property } from '@/lib/types';
+import { CompareButton } from './Compare';
 import Dialog from './Dialog';
 import Gallery from './Gallery';
 import SaveButton from './SaveButton';
@@ -70,10 +71,11 @@ function ContactBox({ property }: { property: Property }) {
   );
 }
 
-function MapOptIn({ lat, lng }: { lat: number; lng: number }) {
+function MapOptIn({ lat, lng, precision }: { lat: number; lng: number; precision: MapPosition['precision'] }) {
   const { dict } = useI18n();
   const [show, setShow] = useState(false);
-  const d = 0.01;
+  // The view widens with the uncertainty: rounded position, district, or whole city.
+  const d = precision === 'approx' ? 0.01 : precision === 'district' ? 0.02 : 0.06;
   const src = `https://www.openstreetmap.org/export/embed.html?bbox=${lng - d},${lat - d},${lng + d},${lat + d}&layer=mapnik`;
   return show ? (
     <iframe title={dict.listing2.approxLocation} src={src} className="h-64 w-full rounded-xl border border-slate-200 dark:border-slate-800" loading="lazy" referrerPolicy="no-referrer" sandbox="allow-scripts allow-same-origin" />
@@ -208,6 +210,20 @@ export default function PropertyView({ initial }: { initial: Property }) {
             <p className="mt-2 text-xs text-slate-600 dark:text-slate-400">{fmt(t.originalCurrency, { currency: dict.currencies[property.currency] })}</p>
           </section>
 
+          {!!property.priceHistory?.length && (
+            <section className="mt-8" aria-labelledby="history">
+              <h2 id="history" className="text-lg">{dict.ux.history.title}</h2>
+              <ol className="mt-2 space-y-1.5">
+                {property.priceHistory.map((c) => (
+                  <li key={c.changedAt} className="num text-sm text-slate-800 dark:text-slate-200">
+                    {fmt(dict.ux.history.changed, { date: formatDate(c.changedAt, nf), from: formatPrice(c.oldPrice, c.oldCurrency, nf), to: formatPrice(c.newPrice, c.newCurrency, nf) })}
+                  </li>
+                ))}
+              </ol>
+              <p className="mt-2 text-xs text-slate-600 dark:text-slate-400">{dict.ux.history.note}</p>
+            </section>
+          )}
+
           <section className="mt-8" aria-labelledby="facts">
             <h2 id="facts" className="text-lg">{t.facts}</h2>
             <dl className="mt-2 grid grid-cols-2 gap-x-6 sm:grid-cols-3">
@@ -248,7 +264,12 @@ export default function PropertyView({ initial }: { initial: Property }) {
             <h2 id="location" className="text-lg">{t.location}</h2>
             <p className="mt-2 text-slate-800 dark:text-slate-200" dir="auto">{location}</p>
             <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{t.approx}</p>
-            {property.latApprox !== null && property.lngApprox !== null && <div className="mt-3"><MapOptIn lat={property.latApprox} lng={property.lngApprox} /></div>}
+            {property.map && (
+              <div className="mt-3">
+                {property.map.precision !== 'approx' && <p className="mb-2 text-sm text-slate-600 dark:text-slate-400">{dict.ux.map.precisionNote}</p>}
+                <MapOptIn lat={property.map.lat} lng={property.map.lng} precision={property.map.precision} />
+              </div>
+            )}
           </section>
 
           <p className="mt-8">
@@ -258,7 +279,10 @@ export default function PropertyView({ initial }: { initial: Property }) {
 
         <aside id="contact" aria-labelledby="adv-title" className="scroll-mt-24">
           <div className="space-y-5 lg:sticky lg:top-[calc(var(--header-h)+1.5rem)]">
-            <div className="hidden md:block"><SaveButton id={property.id} title={property.title} variant="inline" /></div>
+            <div className="flex flex-wrap gap-2">
+              <div className="hidden md:block"><SaveButton id={property.id} title={property.title} variant="inline" /></div>
+              {property.status === 'PUBLISHED' && <CompareButton id={property.id} title={property.title} variant="inline" />}
+            </div>
             <div className="border-t border-slate-200 pt-5 dark:border-slate-800">
               <h2 id="adv-title" className="text-sm font-normal text-slate-600 dark:text-slate-400">{adv.type === 'COMMERCIAL' ? t.commercialAdvertiser : t.privateAdvertiser}</h2>
               <p className="mt-1 flex flex-wrap items-center gap-2 text-lg font-semibold">

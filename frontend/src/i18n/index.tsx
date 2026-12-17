@@ -30,6 +30,9 @@ function detectLocale(): Locale {
   } catch {
     /* storage unavailable */
   }
+  // The language cookie (also read by the web server) comes before the browser language.
+  const cookie = typeof document !== 'undefined' ? /(?:^|; )m24_locale=(ar|de|en)/.exec(document.cookie)?.[1] : undefined;
+  if (cookie) return cookie as Locale;
   const nav = (typeof navigator !== 'undefined' ? navigator.language : '').slice(0, 2) as Locale;
   return nav in LOCALES ? nav : fallback;
 }

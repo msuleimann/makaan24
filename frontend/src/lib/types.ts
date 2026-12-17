@@ -107,6 +107,10 @@ export interface Property {
   address: string | null;
   latApprox: number | null;
   lngApprox: number | null;
+  /** Map position: rounded own position, or the district/city centre (never the address). */
+  map?: MapPosition | null;
+  /** Recorded price changes after publication (detail only). */
+  priceHistory?: PriceChange[];
   energy: null | { certificateType: EnergyCertificateType; value: number | null; valueElectricity?: number | null; carrier: string | null; class: string | null };
   features: { id: string; name: string }[];
   images: PropertyImage[];
@@ -127,6 +131,38 @@ export interface Property {
   createdAt?: string;
   stats?: { views30d: number; favorites: number };
   reviewFlags?: string[];
+}
+
+export interface MapPosition {
+  lat: number;
+  lng: number;
+  precision: 'approx' | 'district' | 'city';
+}
+
+export interface MapPoint extends MapPosition {
+  id: string;
+  title: string;
+  price: number;
+  currency: Currency;
+  purpose: Purpose;
+  rentPeriod: RentPeriod | null;
+}
+
+export interface PriceChange {
+  oldPrice: number;
+  newPrice: number;
+  oldCurrency: Currency;
+  newCurrency: Currency;
+  changedAt: string;
+}
+
+export interface AdvertiserStats {
+  listings: Partial<Record<PropertyStatus, number>>;
+  views30d: number;
+  viewsDaily: { day: string; views: number }[];
+  favorites: number;
+  conversations30d: number;
+  since: string;
 }
 
 export interface Paginated<T> {
@@ -173,6 +209,8 @@ export interface PropertyInput {
 export interface SearchParams {
   q?: string;
   place?: string;
+  /** Map area "west,south,east,north". */
+  bbox?: string;
   minArea?: number;
   maxArea?: number;
   purpose?: Purpose;

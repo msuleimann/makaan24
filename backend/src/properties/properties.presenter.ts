@@ -1,4 +1,5 @@
 import { Prisma } from '../generated/prisma/client';
+import { mapPosition } from '../places/places.centres';
 import { shortPlaceNames } from '../places/places.service';
 import { StorageService } from '../storage/storage.service';
 
@@ -63,6 +64,8 @@ export function presentPublic(p: ListingRow, storage: StorageService) {
     address: p.showExactAddress ? p.address : null,
     latApprox: p.latApprox,
     lngApprox: p.lngApprox,
+    /** Map position: rounded position, else district or city centre (precision says which). */
+    map: mapPosition(p),
     energy: p.energyCertificateType
       ? { certificateType: p.energyCertificateType, value: p.energyValue, valueElectricity: p.energyValueElectricity, carrier: p.energyCarrier, class: p.energyClass }
       : null,

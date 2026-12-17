@@ -303,6 +303,7 @@ model Property {
   favorites          Favorite[]
   conversations      Conversation[]
   views              PropertyViewDaily[]
+  priceChanges       PriceChange[]
   orders             Order[]
   createdAt          DateTime           @default(now())
   updatedAt          DateTime           @updatedAt
@@ -317,6 +318,21 @@ model Property {
   @@index([cityKey])
   @@index([districtKey])
   @@index([regionKey])
+}
+
+/// Price changes recorded after a listing was first published. Only real edits are stored; nothing is estimated.
+model PriceChange {
+  id         String   @id @default(uuid())
+  propertyId String
+  property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  oldPrice   Float
+  newPrice   Float
+  /// The listing's currency at the time; a currency change is recorded as its own row, never converted.
+  oldCurrency Currency
+  newCurrency Currency
+  changedAt  DateTime @default(now())
+
+  @@index([propertyId, changedAt])
 }
 
 model PropertyImage {

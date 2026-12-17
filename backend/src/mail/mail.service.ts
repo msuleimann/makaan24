@@ -64,7 +64,7 @@ export class MailService {
   private readonly from: string;
   private readonly isTest: boolean;
   /** In tests, sent mails are kept in memory so they can be asserted. */
-  readonly outbox: { to: string; subject: string; text: string }[] = [];
+  readonly outbox: { to: string; subject: string; text: string; headers?: Record<string, string> }[] = [];
 
   constructor(config: ConfigService) {
     this.isTest = config.get('APP_ENV') === 'test';
@@ -72,11 +72,11 @@ export class MailService {
     this.transport = this.isTest ? createTransport({ jsonTransport: true }) : createTransport(config.getOrThrow<string>('SMTP_URL'));
   }
 
-  async send(to: string, template: MailTemplate, locale: string, vars: Record<string, string | number>) {
+  async send(to: string, template: MailTemplate, locale: string, vars: Record<string, string | number>, headers?: Record<string, string>) {
     const lang = (['ar', 'de', 'en'].includes(locale) ? locale : 'de') as Locale;
     const t = T[template][lang];
     const fill = (s: string) => s.replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? ''));
-    const mail = { to, subject: fill(t.subject), text: `${fill(t.body)}\n\n— Makaan24` };
+    const mail = { to, subject: fill(t.subject), text: `${fill(t.body)}\n\n— Makaan24`, ...(headers ? { headers } : {}) };
     if (this.isTest) this.outbox.push(mail);
     try {
       await this.transport.sendMail({ from: this.from, ...mail });

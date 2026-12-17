@@ -24,6 +24,12 @@ export class PropertiesController {
     return this.properties.search(query);
   }
 
+  @Get('map')
+  @Throttle({ default: { ttl: 60_000, limit: 60 } })
+  map(@Query() query: PropertyQueryDto) {
+    return this.properties.mapPoints(query);
+  }
+
   @Get('stats')
   stats() {
     return this.properties.stats();
@@ -43,6 +49,12 @@ export class PropertiesController {
   @Auth()
   mine(@GetUser() user: AuthUser) {
     return this.properties.findMine(user);
+  }
+
+  @Get('mine/stats')
+  @Auth()
+  mineStats(@GetUser() user: AuthUser) {
+    return this.properties.mineStats(user);
   }
 
   @Get(':id')

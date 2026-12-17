@@ -1,9 +1,9 @@
 'use client';
 
-import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { FormEvent, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FiBookmark, FiShare2, FiSliders, FiX } from 'react-icons/fi';
+import { FiBookmark, FiList, FiMap, FiShare2, FiSliders, FiX } from 'react-icons/fi';
 import Dialog from '@/components/Dialog';
 import PropertyCard, { PropertyCardSkeleton } from '@/components/PropertyCard';
 import SearchFilters from '@/components/SearchFilters';
@@ -13,10 +13,14 @@ import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { errorMessage } from '@/lib/errors';
 import { formatNumber } from '@/lib/format';
+import { useDataSaver } from '@/lib/data-saver';
 import { useMarket } from '@/lib/market';
 import { plural } from '@/lib/plural';
 import { fromParams, hasPrice, impliedCurrency, toApi, toQueryString, type Filters, type RemovedField } from '@/lib/search-state';
 import { SORT_OPTIONS, type Paginated, type Property } from '@/lib/types';
+
+// The map (Leaflet + tiles) loads only when someone opens it.
+const ResultsMap = dynamic(() => import('@/components/ResultsMap'), { ssr: false, loading: () => <div className="h-[52dvh] min-h-[280px] animate-pulse rounded-xl bg-slate-200 dark:bg-slate-800 lg:h-[440px]" /> });
 
 /** Results per URL, kept for this tab so "back" from a listing shows the same list at the same scroll position. */
 const cache = new Map<string, Paginated<Property>>();
@@ -39,6 +43,9 @@ function SearchView() {
   const [reload, setReload] = useState(0);
   const [placeName, setPlaceName] = useState<string | null>(null);
   const restored = useRef(false);
+  const { saver } = useDataSaver();
+  // The map is a view, not a filter: kept in the URL (back button) but not in shared or saved searches.
+  const showMap = params.get('view') === 'map';
 
   // Without explicit country/place in the link, the saved market preference applies (and becomes part of the link).
   useEffect(() => {
@@ -99,16 +106,24 @@ function SearchView() {
   }, [applied.place, locale]);
 
   const go = useCallback(
-    (f: Filters) => {
-      const qs = toQueryString(f);
-      router.push(`/search/${qs ? `?${qs}` : ''}`);
+    (f: Filters, view: boolean = showMap, replace = false) => {
+      const qs = [toQueryString(f), view ? 'view=map' : ''].filter(Boolean).join('&');
+      const url = `/search/${qs ? `?${qs}` : ''}`;
+      if (replace) router.replace(url, { scroll: false });
+      else router.push(url);
     },
-    [router],
+    [router, showMap],
   );
 
-  const apply = (f: Filters, removed: RemovedField[]) => {
+  const apply = (f: Filters, removedFields: RemovedField[]) => {
+    let removed = removedFields;
     setSheet(false);
     restored.current = true;
+    // A different place makes the old map area meaningless.
+    if (f.bbox && f.place && f.place !== applied.place) {
+      delete f.bbox;
+      removed = [...removed, 'bbox'];
+    }
     setNotice(removed.length ? fmt(t.filters.countryChanged, { country: f.country ? t.market[f.country as 'SY'] : t.market.all, fields: removed.map((r) => t.filters.removed[r]).join(locale === 'ar' ? '، ' : ', ') }) : null);
     go({ ...f, page: undefined });
     window.scrollTo({ top: 0 });
@@ -144,6 +159,7 @@ function SearchView() {
     applied.rooms ? { key: 'rooms', label: `${plural(nf, Number(applied.rooms), t.card.rooms)}+`, keys: ['rooms'] } : null,
     applied.minArea || applied.maxArea ? { key: 'area', label: `${applied.minArea ?? 0}–${applied.maxArea ?? '∞'} m²`, keys: ['minArea', 'maxArea'] } : null,
     applied.postalCode ? { key: 'plz', label: applied.postalCode, keys: ['postalCode'] } : null,
+    applied.bbox ? { key: 'bbox', label: t.map.area, keys: ['bbox'] } : null,
   ].filter(Boolean) as { key: string; label: string; keys: (keyof Filters)[] }[];
   const filterCount = chips.length;
 
@@ -192,6 +208,10 @@ function SearchView() {
               >
                 {SORT_OPTIONS.map((s) => <option key={s} value={s}>{dict.search.sortOptions[s]}</option>)}
               </select>
+              <button type="button" className="btn-ghost shrink-0 !px-3" onClick={() => go(applied, !showMap, true)} aria-pressed={showMap}>
+                {showMap ? <FiList className="h-4 w-4" aria-hidden /> : <FiMap className="h-4 w-4" aria-hidden />}
+                <span className="sr-only sm:not-sr-only">{showMap ? t.map.hide : t.map.show}</span>
+              </button>
               <button type="button" className="btn-ghost shrink-0 !px-3" onClick={share}>
                 <FiShare2 className="h-4 w-4" aria-hidden />
                 <span className="sr-only xl:not-sr-only">{t.results.shareSearch}</span>
@@ -217,6 +237,13 @@ function SearchView() {
           )}
 
           {notice && <div className="mt-4"><Alert kind="info">{notice}</Alert></div>}
+
+          {showMap && (
+            <div className="mt-4">
+              {saver && <p className="mb-2 text-xs text-slate-600 dark:text-slate-400">{t.map.dataNote}</p>}
+              <ResultsMap filters={applied} onSearchArea={(bbox) => { restored.current = true; go({ ...applied, bbox, page: undefined }); }} />
+            </div>
+          )}
 
           <div className="mt-6">
             {error ? (

@@ -16,11 +16,19 @@ export function middleware(req: NextRequest) {
       return '';
     }
   })();
+  // Map tiles (opt-in map on the search page). Configurable; see docs/DEPENDENCIES.md.
+  const tiles = (() => {
+    try {
+      return new URL((process.env.NEXT_PUBLIC_MAP_TILE_URL || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png').replace(/\{[a-z]\}/g, 'a')).origin;
+    } catch {
+      return '';
+    }
+  })();
   const csp = [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ''}`,
     "style-src 'self' 'unsafe-inline'",
-    `img-src 'self' data: blob:${api ? ` ${api}` : ''}`,
+    `img-src 'self' data: blob:${api ? ` ${api}` : ''}${tiles ? ` ${tiles}` : ''}`,
     "font-src 'self'",
     `connect-src 'self'${api ? ` ${api}` : ''}${dev ? ' ws:' : ''}`,
     'frame-src https://www.openstreetmap.org',

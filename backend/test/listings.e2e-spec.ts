@@ -100,9 +100,15 @@ describe('Listings, privacy & images (e2e)', () => {
     const img = await ctx.http().get(publicUrl).expect(200);
     expect(img.headers['content-type']).toMatch(/image\/webp/);
     expect(img.headers['cache-control']).toMatch(/public/);
+    // Smaller copies for cards and data-saver mode: same access rules, fixed widths only.
+    const small = await ctx.http().get(`${publicUrl}?w=480`).buffer(true).parse((res, cb) => { const c: Buffer[] = []; res.on('data', (d: Buffer) => c.push(d)); res.on('end', () => cb(null, Buffer.concat(c))); }).expect(200);
+    const meta = await (await import('sharp')).default(small.body as Buffer).metadata();
+    expect(meta.width).toBeLessThanOrEqual(480);
+    await ctx.http().get(`${publicUrl}?w=7`).expect(200); // unknown width → original, nothing generated
 
     await ctx.http().post(`/api/properties/${p.id}/status`).set(bearer(owner.token)).send({ action: 'pause' }).expect(200);
     await ctx.http().get(publicUrl).expect(404);
+    await ctx.http().get(`${publicUrl}?w=480`).expect(404);
     const mine = await ctx.http().get(`/api/properties/${p.id}`).set(bearer(owner.token)).expect(200);
     const signed = new URL(mine.body.images[0].url);
     await ctx.http().get(signed.pathname + signed.search).expect(200).expect('Cache-Control', /no-store/);

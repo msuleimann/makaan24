@@ -190,6 +190,9 @@ export class PropertyQueryDto {
   @ApiPropertyOptional({ description: 'Postal code or its beginning' })
   @IsOptional() @Transform(trim) @Matches(/^[A-Za-z0-9 -]{1,10}$/) postalCode?: string;
 
+  @ApiPropertyOptional({ description: 'Map area "west,south,east,north" (WGS84). Listings without their own position count at their district or city centre.' })
+  @IsOptional() @Matches(/^-?\d{1,3}(\.\d{1,6})?(,-?\d{1,3}(\.\d{1,6})?){3}$/) bbox?: string;
+
   @ApiPropertyOptional() @IsOptional() @Transform(localNumber) @IsNumber() @Min(0) minPrice?: number;
   @ApiPropertyOptional() @IsOptional() @Transform(localNumber) @IsNumber() @Min(0) maxPrice?: number;
   @ApiPropertyOptional() @IsOptional() @Transform(localNumber) @IsNumber() @Min(0) minArea?: number;

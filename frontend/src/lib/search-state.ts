@@ -6,10 +6,10 @@ import type { Currency, SearchParams } from './types';
  * Search filters as they appear in the URL. Only language-independent values (keys, codes, numbers),
  * so a link shared from an Arabic interface opens the same search on a German device.
  */
-export const FILTER_KEYS = ['purpose', 'country', 'place', 'q', 'type', 'currency', 'minPrice', 'maxPrice', 'rooms', 'minArea', 'maxArea', 'postalCode', 'sort', 'page'] as const;
+export const FILTER_KEYS = ['purpose', 'country', 'place', 'q', 'type', 'currency', 'minPrice', 'maxPrice', 'rooms', 'minArea', 'maxArea', 'postalCode', 'bbox', 'sort', 'page'] as const;
 export type FilterKey = (typeof FILTER_KEYS)[number];
 export type Filters = Partial<Record<FilterKey, string>>;
-export type RemovedField = 'place' | 'currency' | 'postalCode' | 'price';
+export type RemovedField = 'place' | 'currency' | 'postalCode' | 'price' | 'bbox';
 
 export function fromParams(params: URLSearchParams): Filters {
   const f: Filters = {};
@@ -71,6 +71,11 @@ export function changeCountry(f: Filters, country: string | undefined): { next: 
       removed.push('price');
     }
   }
+  // A map area belongs to the old country's map.
+  if (next.bbox && country !== f.country) {
+    delete next.bbox;
+    removed.push('bbox');
+  }
   if (next.postalCode && !(isMarket(country) && MARKETS[country].postalCode)) {
     delete next.postalCode;
     removed.push('postalCode');
@@ -93,6 +98,7 @@ export function toApi(f: Filters, limit = 12): SearchParams {
     type: (f.type as SearchParams['type']) || undefined,
     countryCode: isMarket(f.country) ? f.country : undefined,
     postalCode: f.postalCode || undefined,
+    bbox: isBox(f.bbox) ? f.bbox : undefined,
     // A currency filter is only sent with a price: browsing without budget shows every currency.
     currency: priced ? ((f.currency as Currency) || impliedCurrency(f.country)) : (f.currency as Currency) || undefined,
     minPrice: num(f.minPrice),
@@ -115,4 +121,17 @@ export function savedSearchQuery(params: Record<string, unknown>): string {
     if ((FILTER_KEYS as readonly string[]).includes(key)) f[key] = String(v);
   }
   return toQueryString(f);
+}
+
+/** "west,south,east,north" with sane bounds (URLs are user input). */
+export function isBox(v: string | undefined): v is string {
+  if (!v) return false;
+  const n = v.split(',').map(Number);
+  return n.length === 4 && n.every((x) => Number.isFinite(x)) && n[0] < n[2] && n[1] < n[3] && n[1] >= -90 && n[3] <= 90 && n[0] >= -180 && n[2] <= 180;
+}
+
+/** Map area for the URL: 4 decimals (~10 m) keep links short and stable. */
+export function boxParam(west: number, south: number, east: number, north: number) {
+  const r = (x: number) => String(Math.round(x * 1e4) / 1e4);
+  return [west, south, east, north].map(r).join(',');
 }

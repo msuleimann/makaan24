@@ -3,10 +3,13 @@
 import { ReactNode, useEffect } from 'react';
 import { I18nProvider, type Locale } from '@/i18n';
 import { AuthProvider } from '@/lib/auth';
+import { CompareProvider } from '@/lib/compare';
+import { DataSaverProvider } from '@/lib/data-saver';
 import { FavoritesProvider } from '@/lib/favorites';
 import { MarketProvider } from '@/lib/market';
 import { ThemeProvider } from '@/lib/theme';
 import Banners from './Banners';
+import { CompareBar } from './Compare';
 import BottomNav from './BottomNav';
 import Footer from './Footer';
 import Header from './Header';
@@ -33,6 +36,8 @@ export default function AppShell({ children, initialLocale }: { children: ReactN
         <AuthProvider>
           <MarketProvider>
           <FavoritesProvider>
+          <CompareProvider>
+          <DataSaverProvider>
           <div className="flex min-h-screen flex-col">
             <Header />
             <Banners />
@@ -40,8 +45,11 @@ export default function AppShell({ children, initialLocale }: { children: ReactN
               {children}
             </main>
             <Footer />
+            <CompareBar />
             <BottomNav />
           </div>
+          </DataSaverProvider>
+          </CompareProvider>
           </FavoritesProvider>
           </MarketProvider>
         </AuthProvider>

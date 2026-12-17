@@ -12,7 +12,7 @@ const SHELL = `makaan24-shell-${VERSION}`;
 const IMAGES = `makaan24-img-${VERSION}`;
 const MAX_IMAGES = 150;
 const PRECACHE = ['/', '/search/', '/manifest.webmanifest', '/icons/icon-192.png'];
-const PRIVATE_PAGES = /^\/(account|admin|messages|my-listings|listings|favorites|notifications|verify-email|reset-password|setup-account|confirm-email)(\/|$)/;
+const PRIVATE_PAGES = /^\/(account|alerts|admin|messages|my-listings|listings|favorites|notifications|verify-email|reset-password|setup-account|confirm-email)(\/|$)/;
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(SHELL).then((c) => c.addAll(PRECACHE)).then(() => self.skipWaiting()));

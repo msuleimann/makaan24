@@ -16,7 +16,13 @@ export class MediaController {
   constructor(private readonly prisma: PrismaService, private readonly storage: StorageService) {}
 
   @Get(':key')
-  async get(@Param('key') key: string, @Query('exp') exp: string | undefined, @Query('sig') sig: string | undefined, @Res() res: Response) {
+  async get(
+    @Param('key') key: string,
+    @Query('exp') exp: string | undefined,
+    @Query('sig') sig: string | undefined,
+    @Query('w') w: string | undefined,
+    @Res() res: Response,
+  ) {
     if (!/^[0-9a-f-]{36}\.webp$/.test(key)) throw new NotFoundException();
     const image = await this.prisma.propertyImage.findUnique({ where: { storageKey: key }, select: { property: { select: { status: true } } } });
     if (!image) throw new NotFoundException();
@@ -25,7 +31,9 @@ export class MediaController {
     res.setHeader('Cache-Control', isPublic ? 'public, max-age=3600' : 'private, no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.type('image/webp');
-    res.sendFile(this.storage.path(key), (err) => {
+    // ?w=480|960 serves a smaller copy (same access rules); any other value serves the original.
+    const file = await this.storage.variantPath(key, w ? Number(w) : undefined);
+    res.sendFile(file, (err) => {
       if (err && !res.headersSent) res.status(404).end();
     });
   }

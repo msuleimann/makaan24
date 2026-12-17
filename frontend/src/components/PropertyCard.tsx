@@ -3,11 +3,13 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { useI18n } from '@/i18n';
+import { sized, useDataSaver } from '@/lib/data-saver';
 import { formatNumber, formatPrice } from '@/lib/format';
 import { shortLocation } from '@/lib/listing-text';
 import { listingHref } from '@/lib/platform';
 import { plural } from '@/lib/plural';
 import type { Property } from '@/lib/types';
+import { CompareButton } from './Compare';
 import SaveButton from './SaveButton';
 
 /**
@@ -18,6 +20,7 @@ export default function PropertyCard({ property: p, priority = false }: { proper
   const { dict, fmt, locale } = useI18n();
   const nf = dict.meta.locale;
   const [broken, setBroken] = useState(false);
+  const { saver } = useDataSaver();
   const cover = broken ? undefined : p.images[0];
   const rent = p.purpose === 'RENT';
   const facts = [
@@ -32,7 +35,10 @@ export default function PropertyCard({ property: p, priority = false }: { proper
         {cover ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
-            src={cover.url}
+            src={sized(cover.url, 480)}
+            // Cards are at most ~420 px wide; the 960 copy covers 2× screens. Data saver: 480 only.
+            srcSet={saver ? undefined : `${sized(cover.url, 480)} 480w, ${sized(cover.url, 960)} 960w`}
+            sizes="(min-width: 1280px) 30vw, (min-width: 640px) 45vw, 100vw"
             alt=""
             width={cover.width ?? 1200}
             height={cover.height ?? 800}
@@ -75,6 +81,9 @@ export default function PropertyCard({ property: p, priority = false }: { proper
           ))}
         </p>
         <span className="sr-only">{dict.purposes[p.purpose]}</span>
+        <div className="-ms-0.5 mt-auto pt-1">
+          <CompareButton id={p.id} title={p.title} />
+        </div>
       </div>
     </article>
   );

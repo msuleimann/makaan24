@@ -3,12 +3,14 @@
 import Link from 'next/link';
 import { useI18n } from '@/i18n';
 import { FiMoon, FiSun } from 'react-icons/fi';
+import { useDataSaver } from '@/lib/data-saver';
 import { useTheme } from '@/lib/theme';
 import LanguageSwitcher from './LanguageSwitcher';
 
 export default function Footer() {
   const { dict, fmt } = useI18n();
   const { dark, toggle } = useTheme();
+  const { saver, setSaver } = useDataSaver();
   const links = [
     { href: '/impressum/', label: dict.nav2.imprint },
     { href: '/datenschutz/', label: dict.nav2.privacy },
@@ -31,9 +33,13 @@ export default function Footer() {
         </nav>
         <div className="flex flex-wrap items-center justify-between gap-4">
           <p>{fmt(dict.footer.rights, { year: new Date().getFullYear() })}</p>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <LanguageSwitcher />
-            <button type="button" onClick={toggle} className="btn-ghost !min-h-[40px] !px-2.5" aria-label={dict.nav.darkMode} aria-pressed={dark}>
+            <label className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 px-1" title={dict.ux.saver.hint}>
+              <input type="checkbox" className="h-5 w-5 rounded border-slate-300 text-brand-600" checked={saver} onChange={(e) => setSaver(e.target.checked)} />
+              <span>{dict.ux.saver.label}</span>
+            </label>
+            <button type="button" onClick={toggle} className="btn-ghost !min-h-[44px] !px-2.5" aria-label={dict.nav.darkMode} aria-pressed={dark}>
               {dark ? <FiSun className="h-5 w-5" aria-hidden /> : <FiMoon className="h-5 w-5" aria-hidden />}
             </button>
           </div>

@@ -1,6 +1,6 @@
 import { isNativeApp } from './platform';
 import { secureStore } from './secure-store';
-import type { Conversation, ConversationSummary, ListingAction, Names, Paginated, PlaceSuggestion, Property, PropertyImage, PropertyInput, PublicConfig, SearchParams, User } from './types';
+import type { AdvertiserStats, Conversation, MapPoint, ConversationSummary, ListingAction, Names, Paginated, PlaceSuggestion, Property, PropertyImage, PropertyInput, PublicConfig, SearchParams, User } from './types';
 
 export const API_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api').replace(/\/$/, '');
 
@@ -156,6 +156,11 @@ export const api = {
   getProperty: (id: string) => request<Property>(`/properties/${encodeURIComponent(id)}`),
   recordView: (id: string) => request(`/properties/${id}/view`, json('POST')).catch(() => {}),
   myProperties: () => request<Property[]>('/properties/mine'),
+  myStats: () => request<AdvertiserStats>('/properties/mine/stats'),
+  mapPoints: (params: SearchParams = {}) => {
+    const { page: _p, limit: _l, sort: _s, ...rest } = params;
+    return request<{ points: MapPoint[]; truncated: boolean; withoutPosition: number }>(`/properties/map${toQuery(rest)}`);
+  },
   stats: () => request<{ available: number; cities: { key: string; countryCode: 'SY' | 'DE'; names?: Names; count: number }[] }>('/properties/stats'),
   places: (q: string, locale: string, country?: string) => request<PlaceSuggestion[]>(`/places${toQuery({ q, locale, country })}`),
   place: (key: string, locale: string) => request<PlaceSuggestion>(`/places/${encodeURIComponent(key)}${toQuery({ locale })}`),
@@ -178,6 +183,7 @@ export const api = {
   addFavorite: (id: string) => request(`/favorites/${id}`, json('PUT')),
   removeFavorite: (id: string) => request(`/favorites/${id}`, { method: 'DELETE' }),
   savedSearches: () => request<{ id: string; name: string; params: Record<string, string>; alertsEnabled: boolean; createdAt: string }[]>('/saved-searches'),
+  stopAlerts: (id: string, sig: string) => request<{ stopped: boolean; name: string }>(`/saved-searches/${encodeURIComponent(id)}/unsubscribe?sig=${encodeURIComponent(sig)}`, json('POST')),
   saveSearch: (name: string, params: Record<string, unknown>, alertsEnabled: boolean) => request('/saved-searches', json('POST', { name, params, alertsEnabled })),
   updateSavedSearch: (id: string, data: { alertsEnabled?: boolean; name?: string }) => request(`/saved-searches/${id}`, json('PATCH', data)),
   deleteSavedSearch: (id: string) => request(`/saved-searches/${id}`, { method: 'DELETE' }),

@@ -18,11 +18,13 @@ import { Prisma, PropertyStatus, PropertyType } from '../generated/prisma/client
 import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { marketOf } from '../places/markets';
+import { centresInBox, PLACE_CENTRES, mapPosition } from '../places/places.centres';
 import { PlacesService } from '../places/places.service';
 import { StorageService, StoredImage } from '../storage/storage.service';
 import { CreatePropertyDto, ListingAction, PropertyQueryDto, UpdatePropertyDto } from './dto/property.dto';
 import { LISTING_INCLUDE, ListingRow, presentPrivate, presentPublic } from './properties.presenter';
 
+const MAP_LIMIT = 500;
 const RESIDENTIAL: PropertyType[] = ['APARTMENT', 'HOUSE', 'VILLA'];
 /** Non-residential buildings: § 87 GEG/GModG requires heat and electricity values separately. */
 const NON_RESIDENTIAL: PropertyType[] = ['OFFICE', 'COMMERCIAL'];
@@ -90,6 +92,43 @@ export class PropertiesService implements OnModuleInit, OnModuleDestroy {
   }
 
   async search(query: PropertyQueryDto) {
+    const where = this.searchWhere(query);
+    const [rows, total] = await Promise.all([
+      this.prisma.property.findMany({
+        where,
+        include: LISTING_INCLUDE,
+        orderBy: [ORDER_BY[query.sort] ?? ORDER_BY.newest, { id: 'asc' }],
+        skip: (query.page - 1) * query.limit,
+        take: query.limit,
+      }),
+      this.prisma.property.count({ where }),
+    ]);
+    return {
+      data: rows.map((r) => presentPublic(r, this.storage)),
+      meta: { total, page: query.page, limit: query.limit, totalPages: Math.max(1, Math.ceil(total / query.limit)) },
+    };
+  }
+
+  /**
+   * Map markers for the same filters as the list (page and sort ignored). Positions are the rounded
+   * listing position or the district/city centre – never an address. Capped; the list stays the full result.
+   */
+  async mapPoints(query: PropertyQueryDto) {
+    const where = this.searchWhere(query);
+    const rows = await this.prisma.property.findMany({
+      where,
+      select: { id: true, title: true, price: true, currency: true, purpose: true, rentPeriod: true, latApprox: true, lngApprox: true, districtKey: true, cityKey: true },
+      orderBy: [{ publishedAt: 'desc' }, { id: 'asc' }],
+      take: MAP_LIMIT + 1,
+    });
+    const points = rows.slice(0, MAP_LIMIT).flatMap((r) => {
+      const pos = mapPosition(r);
+      return pos ? [{ id: r.id, title: r.title, price: r.price, currency: r.currency, purpose: r.purpose, rentPeriod: r.rentPeriod, ...pos }] : [];
+    });
+    return { points, truncated: rows.length > MAP_LIMIT, withoutPosition: Math.min(rows.length, MAP_LIMIT) - points.length };
+  }
+
+  private searchWhere(query: PropertyQueryDto): Prisma.PropertyWhereInput {
     const usesPrice = query.minPrice !== undefined || query.maxPrice !== undefined || query.sort === 'price_asc' || query.sort === 'price_desc';
     if (usesPrice && !query.currency) {
       // Amounts in different currencies cannot be compared as raw numbers.
@@ -123,21 +162,24 @@ export class PropertiesService implements OnModuleInit, OnModuleDestroy {
     if (query.minArea !== undefined || query.maxArea !== undefined) and.push({ area: { gte: query.minArea, lte: query.maxArea } });
     const terms = [...normalizeSearch(query.q ?? '').split(' '), ...normalizeSearch(query.city ?? '').split(' ')].filter((t) => t.length > 1).slice(0, 8);
     for (const term of terms) and.push({ OR: expandTerm(term).map((t) => ({ searchText: { contains: t } })) });
+    if (query.bbox) and.push(this.boxWhere(query.bbox));
+    return { AND: and };
+  }
 
-    const where: Prisma.PropertyWhereInput = { AND: and };
-    const [rows, total] = await Promise.all([
-      this.prisma.property.findMany({
-        where,
-        include: LISTING_INCLUDE,
-        orderBy: [ORDER_BY[query.sort] ?? ORDER_BY.newest, { id: 'asc' }],
-        skip: (query.page - 1) * query.limit,
-        take: query.limit,
-      }),
-      this.prisma.property.count({ where }),
-    ]);
+  /** Inside the map area: own rounded position, or (without one) the district centre, or the city centre. */
+  private boxWhere(bbox: string): Prisma.PropertyWhereInput {
+    const [west, south, east, north] = bbox.split(',').map(Number);
+    if (!(west < east && south < north && south >= -90 && north <= 90 && west >= -180 && east <= 180)) {
+      throw new BadRequestException({ message: 'Invalid map area', code: 'INVALID_BBOX' });
+    }
+    const { districts, cities } = centresInBox({ west, south, east, north });
     return {
-      data: rows.map((r) => presentPublic(r, this.storage)),
-      meta: { total, page: query.page, limit: query.limit, totalPages: Math.max(1, Math.ceil(total / query.limit)) },
+      OR: [
+        { latApprox: { gte: south, lte: north }, lngApprox: { gte: west, lte: east } },
+        { latApprox: null, districtKey: { in: districts } },
+        // City centre only when the district has no centre of its own (or is unknown).
+        { latApprox: null, cityKey: { in: cities }, OR: [{ districtKey: null }, { districtKey: { notIn: Object.keys(PLACE_CENTRES) } }] },
+      ],
     };
   }
 
@@ -148,9 +190,47 @@ export class PropertiesService implements OnModuleInit, OnModuleDestroy {
     const isPublic = p.status === 'PUBLISHED' && (!p.expiresAt || p.expiresAt > new Date());
     const canManage = viewer ? await this.canManage(p, viewer) : false;
     // canManage: may see the private view (incl. staff). canEdit: may change it through the owner endpoints.
-    if (canManage) return { ...(await this.presentForOwner(p, viewer!)), canManage: true, canEdit: await this.canManage(p, viewer!, 'write') };
+    const priceHistory = await this.priceHistory(p.id);
+    if (canManage) return { ...(await this.presentForOwner(p, viewer!)), priceHistory, canManage: true, canEdit: await this.canManage(p, viewer!, 'write') };
     if (!isPublic) throw new NotFoundException('Property not found');
-    return { ...presentPublic(p, this.storage), canManage: false, canEdit: false };
+    return { ...presentPublic(p, this.storage), priceHistory, canManage: false, canEdit: false };
+  }
+
+  /** Recorded price changes, oldest first (at most the last 20). */
+  private async priceHistory(propertyId: string) {
+    const rows = await this.prisma.priceChange.findMany({
+      where: { propertyId },
+      orderBy: { changedAt: 'desc' },
+      take: 20,
+      select: { oldPrice: true, newPrice: true, oldCurrency: true, newCurrency: true, changedAt: true },
+    });
+    return rows.reverse();
+  }
+
+  /**
+   * Aggregated numbers for the advertiser's own listings (and their agencies' listings): no viewer
+   * identities, only counts. Views are counted per day without personal data.
+   */
+  async mineStats(user: AuthUser) {
+    const agencyIds = (await this.prisma.agencyMember.findMany({ where: { userId: user.id }, select: { agencyId: true } })).map((a) => a.agencyId);
+    const own: Prisma.PropertyWhereInput = { OR: [{ userId: user.id }, ...(agencyIds.length ? [{ agencyId: { in: agencyIds } }] : [])] };
+    const since = new Date(Date.now() - 30 * 86_400_000);
+    since.setUTCHours(0, 0, 0, 0);
+    const [byStatus, views, favorites, conversations] = await Promise.all([
+      this.prisma.property.groupBy({ by: ['status'], where: own, _count: { _all: true } }),
+      this.prisma.propertyViewDaily.groupBy({ by: ['day'], where: { property: own, day: { gte: since } }, _sum: { count: true }, orderBy: { day: 'asc' } }),
+      this.prisma.favorite.count({ where: { property: own } }),
+      this.prisma.conversation.count({ where: { property: own, createdAt: { gte: since } } }),
+    ]);
+    const daily = views.map((v) => ({ day: v.day.toISOString().slice(0, 10), views: v._sum.count ?? 0 }));
+    return {
+      listings: Object.fromEntries(byStatus.map((s) => [s.status, s._count._all])),
+      views30d: daily.reduce((a, d) => a + d.views, 0),
+      viewsDaily: daily,
+      favorites,
+      conversations30d: conversations,
+      since: since.toISOString(),
+    };
   }
 
   async findMine(user: AuthUser) {
@@ -242,7 +322,15 @@ export class PropertiesService implements OnModuleInit, OnModuleDestroy {
     this.assertCurrency(merged.countryCode, merged.currency);
     const features = featureIds ? await this.validFeatureIds(featureIds) : undefined;
 
+    const priceChanged =
+      (data.price !== undefined && data.price !== current.price) || (data.currency !== undefined && data.currency !== current.currency);
     await this.prisma.$transaction(async (tx) => {
+      // Price history: only changes after the first publication, exactly as edited.
+      if (priceChanged && current.publishedAt) {
+        await tx.priceChange.create({
+          data: { propertyId: id, oldPrice: current.price, newPrice: merged.price, oldCurrency: current.currency, newCurrency: merged.currency },
+        });
+      }
       if (features) {
         await tx.propertyFeature.deleteMany({ where: { propertyId: id } });
         if (features.length) await tx.propertyFeature.createMany({ data: features.map((featureId) => ({ propertyId: id, featureId })) });

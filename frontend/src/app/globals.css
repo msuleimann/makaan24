@@ -141,3 +141,26 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ───── Results map (Leaflet) ───── */
+.m24-pin {
+  /* Centred on the position; `translate` composes with Leaflet's own transform. */
+  translate: -50% -50%;
+  white-space: nowrap;
+  border-radius: 999px;
+  border: 1px solid theme('colors.brand.700');
+  background: theme('colors.brand.600');
+  color: theme('colors.white');
+  padding: 2px 8px;
+  font: 600 13px/1.4 theme('fontFamily.sans');
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.m24-pin:focus-visible { outline: 3px solid theme('colors.copper.500'); outline-offset: 2px; }
+.dark .m24-pin { background: theme('colors.brand.500'); }
+.leaflet-container { font-family: theme('fontFamily.sans'); }
+.m24-popup { margin: 0; padding: 0; list-style: none; }
+.m24-popup li { display: flex; flex-direction: column; padding: 6px 0; border-top: 1px solid theme('colors.slate.200'); }
+.m24-popup li:first-child { border-top: 0; }
+.m24-popup a { color: theme('colors.brand.600'); font-weight: 600; text-decoration: underline; }
+.m24-note { margin: 6px 0 0; font-size: 12px; color: theme('colors.slate.600'); }

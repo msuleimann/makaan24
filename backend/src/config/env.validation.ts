@@ -18,6 +18,8 @@ export interface AppEnv {
   MEDIA_SIGNING_KEY: string;
   CORS_ORIGINS: string[];
   WEB_URL: string;
+  /** Public base URL of this API (for links in mails, e.g. one-click unsubscribe). Default: WEB_URL + /api. */
+  API_PUBLIC_URL: string;
   PUBLIC_URL: string;
   COOKIE_SECURE: boolean;
   UPLOAD_DIR: string;
@@ -105,6 +107,7 @@ export function validateEnv(raw: Record<string, unknown>): AppEnv {
     MEDIA_SIGNING_KEY: secret('MEDIA_SIGNING_KEY'),
     CORS_ORIGINS: Array.from(new Set([...origins, ...DEFAULT_APP_ORIGINS])),
     WEB_URL: webUrl,
+    API_PUBLIC_URL: str('API_PUBLIC_URL', `${webUrl}/api`).replace(/\/$/, ''),
     PUBLIC_URL: str('PUBLIC_URL', `http://localhost:${port}`).replace(/\/$/, ''),
     COOKIE_SECURE: bool('COOKIE_SECURE', deployed),
     UPLOAD_DIR: str('UPLOAD_DIR', 'uploads'),
