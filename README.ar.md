@@ -76,7 +76,7 @@ Makaan24 هي منصة عقارية متكاملة تهدف إلى تسهيل ع
 
 1. **استنساخ المشروع**
    ```bash
-   git clone https://github.com/yourusername/makaan24.git
+   git clone https://github.com/msuleimann/makaan24.git
    cd makaan24
    ```
 
