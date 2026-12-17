@@ -277,6 +277,8 @@ model Property {
   latApprox          Float?
   lngApprox          Float?
   showPhone          Boolean            @default(false)
+  /// Advertiser agreed to be contacted via WhatsApp on the public phone (only with showPhone).
+  showWhatsapp       Boolean            @default(false)
   // Germany: energy certificate details (GEG §87)
   energyCertificateType EnergyCertificateType?
   /// Residential: energy value. Non-residential: final energy for HEAT (kWh/(m²·a)).

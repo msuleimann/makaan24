@@ -35,7 +35,13 @@ describe('Reports, appeals, messages, favorites, payments (e2e)', () => {
     await ctx.http().post('/api/appeals').set(bearer(owner.token)).send({ targetType: 'LISTING', targetId: p.id, text: 'Das Inserat ist echt, ich bin der Eigentümer.' }).expect(201);
     const appeals = await ctx.http().get('/api/admin/appeals').set(bearer(admin.token)).expect(200);
     const appeal = appeals.body.find((a: { targetId: string }) => a.targetId === p.id);
-    await ctx.http().post(`/api/admin/appeals/${appeal.id}/decide`).set(bearer(admin.token)).send({ decision: 'REVERSED', reason: 'Eigentum nachgewiesen' }).expect(200);
+    // The moderator who removed the listing may not decide the appeal against that decision.
+    const same = await ctx.http().post(`/api/admin/appeals/${appeal.id}/decide`).set(bearer(admin.token)).send({ decision: 'UPHELD', reason: 'Ich bleibe dabei' }).expect(403);
+    expect(same.body.code).toBe('SAME_REVIEWER');
+    const second = await staffUser(ctx, 'MODERATOR', 'reviewer2');
+    await ctx.http().post(`/api/admin/appeals/${appeal.id}/decide`).set(bearer(second.token)).send({ decision: 'REVERSED', reason: 'Eigentum nachgewiesen' }).expect(200);
+    const log = await ctx.http().get('/api/admin/audit').set(bearer((await staffUser(ctx, 'ADMIN', 'auditor')).token)).expect(200);
+    expect(JSON.stringify(log.body)).toContain('moderation.appeal_reversed');
     const row = await ctx.prisma.property.findUniqueOrThrow({ where: { id: p.id } });
     expect(row.status).toBe('PENDING_REVIEW');
   });
@@ -96,6 +102,53 @@ describe('Reports, appeals, messages, favorites, payments (e2e)', () => {
     await ctx.http().post('/api/contact').send({ topic: 'ACCESSIBILITY', email: `a11y-${ctx.stamp}@test.local`, message: 'Der Kontrast im Footer ist zu niedrig.' }).expect(202);
     await ctx.http().post('/api/contact').send({ topic: 'SUPPORT', email: `bot-${ctx.stamp}@test.local`, message: 'Buy cheap stuff now!!!', website: 'spam' }).expect(400);
     expect(await ctx.prisma.contactRequest.count({ where: { email: `a11y-${ctx.stamp}@test.local` } })).toBe(1);
+  });
+
+  it('staff change other people\'s listings only through moderation; only admins suspend accounts', async () => {
+    const owner = await verifiedUser(ctx, 'staffbypass');
+    const p = await publishedListing(ctx, owner.token);
+    const mod = await staffUser(ctx, 'MODERATOR', 'modbypass');
+    const admin = await staffUser(ctx, 'ADMIN', 'adminbypass');
+    // Staff can look at the listing (incl. private fields) …
+    const view = await ctx.http().get(`/api/properties/${p.id}`).set(bearer(admin.token)).expect(200);
+    expect(view.body.canManage).toBe(true);
+    // … but owner endpoints refuse changes by staff: no silent edits without reason and audit trail.
+    await ctx.http().patch(`/api/properties/${p.id}`).set(bearer(admin.token)).send({ title: 'Von Admin geändert ohne Begründung' }).expect(403);
+    await ctx.http().post(`/api/properties/${p.id}/status`).set(bearer(mod.token)).send({ action: 'pause' }).expect(403);
+    await ctx.http().delete(`/api/properties/${p.id}`).set(bearer(admin.token)).expect(403);
+    // Suspending an account from a report needs an administrator.
+    const r = await ctx.http().post('/api/reports').send({ targetType: 'LISTING', targetId: p.id, category: 'spam', explanation: 'Wiederholte Spam-Anzeige im Test.', goodFaith: true }).expect(201);
+    const list = await ctx.http().get('/api/admin/reports').set(bearer(mod.token)).expect(200);
+    const report = list.body.items.find((i: { trackingCode: string }) => i.trackingCode === r.body.trackingCode);
+    const denied = await ctx.http().post(`/api/admin/reports/${report.id}/decide`).set(bearer(mod.token)).send({ action: 'suspend_user', reason: 'Spam wiederholt' }).expect(403);
+    expect(denied.body.code).toBe('ADMIN_REQUIRED');
+    await ctx.http().post(`/api/admin/users/${owner.id}/status`).set(bearer(mod.token)).send({ status: 'SUSPENDED', reason: 'Moderator darf nicht' }).expect(403);
+    await ctx.http().post(`/api/admin/reports/${report.id}/decide`).set(bearer(admin.token)).send({ action: 'suspend_user', reason: 'Spam wiederholt bestätigt' }).expect(200);
+    // Rejecting a listing needs a reason (statement of reasons).
+    const other = await publishedListing(ctx, (await verifiedUser(ctx, 'needsreason')).token);
+    await ctx.http().post(`/api/admin/listings/${other.id}/moderate`).set(bearer(mod.token)).send({ decision: 'reject' }).expect(400);
+  });
+
+  it('agency members edit agency listings; only the creator or the agency owner may delete them', async () => {
+    const boss = await verifiedUser(ctx, 'agboss');
+    const a = await ctx.http().post('/api/agencies').set(bearer(boss.token)).send({ name: 'Rechte Immobilien', legalName: 'Rechte Immobilien GmbH', address: 'Ring 2, 10115 Berlin', email: `rights-${ctx.stamp}@test.local` }).expect(201);
+    const staff = await verifiedUser(ctx, 'agstaff');
+    const outsider = await verifiedUser(ctx, 'agoutsider');
+    await ctx.http().post(`/api/agencies/${a.body.id}/members`).set(bearer(boss.token)).send({ email: staff.email }).expect(201);
+    const relog = async (email: string) => (await ctx.http().post('/api/auth/login').set('X-Client', 'app').send({ email, password: 'Sicheres-Passwort-123' }).expect(200)).body.accessToken as string;
+    const bossToken = await relog(boss.email);
+    const staffToken = await relog(staff.email);
+    const p = await publishedListing(ctx, bossToken, { agencyId: a.body.id });
+    await ctx.http().patch(`/api/properties/${p.id}`).set(bearer(staffToken)).send({ price: 750 }).expect(200);
+    await ctx.http().patch(`/api/properties/${p.id}`).set(bearer(outsider.token)).send({ price: 1 }).expect(403);
+    const del = await ctx.http().delete(`/api/properties/${p.id}`).set(bearer(staffToken)).expect(403);
+    expect(del.body.code).toBe('OWNER_REQUIRED');
+    await ctx.http().post(`/api/properties/${p.id}/status`).set(bearer(staffToken)).send({ action: 'archive' }).expect(403);
+    // A removed member loses access immediately, even with the listing id.
+    const staffUserId = (await ctx.prisma.user.findUniqueOrThrow({ where: { email: staff.email } })).id;
+    await ctx.http().delete(`/api/agencies/${a.body.id}/members/${staffUserId}`).set(bearer(bossToken)).expect(200);
+    await ctx.http().patch(`/api/properties/${p.id}`).set(bearer(staffToken)).send({ price: 760 }).expect(403);
+    await ctx.http().delete(`/api/properties/${p.id}`).set(bearer(bossToken)).expect(200);
   });
 
   it('agencies: verified badge only after staff review', async () => {

@@ -258,7 +258,7 @@ export class PropertiesService implements OnModuleInit, OnModuleDestroy {
     });
 
     // Substantial edits of a published listing are re-checked; flagged ones go back to review.
-    if (current.status === 'PUBLISHED' && !STAFF_ROLES.includes(user.role)) {
+    if (current.status === 'PUBLISHED') {
       const flags = await this.riskFlags(id);
       if (flags.length) {
         await this.prisma.property.update({ where: { id }, data: { status: 'PENDING_REVIEW', reviewFlags: flags } });
@@ -268,7 +268,7 @@ export class PropertiesService implements OnModuleInit, OnModuleDestroy {
   }
 
   async remove(id: string, user: AuthUser) {
-    await this.loadManageable(id, user);
+    await this.assertCanRemove(await this.loadManageable(id, user), user);
     const images = await this.prisma.propertyImage.findMany({ where: { propertyId: id }, select: { storageKey: true } });
     await this.prisma.property.delete({ where: { id } });
     await Promise.all(images.map((i) => this.storage.delete(i.storageKey)));
@@ -278,6 +278,7 @@ export class PropertiesService implements OnModuleInit, OnModuleDestroy {
 
   async transition(id: string, user: AuthUser, action: ListingAction) {
     const p = await this.loadManageable(id, user);
+    if (action === 'archive') await this.assertCanRemove(p, user);
     if (!TRANSITIONS[action].includes(p.status)) {
       throw new BadRequestException({ message: `Action ${action} is not possible in status ${p.status}`, code: 'INVALID_TRANSITION' });
     }
@@ -466,8 +467,13 @@ export class PropertiesService implements OnModuleInit, OnModuleDestroy {
     return flags;
   }
 
-  private async canManage(p: { userId: string; agencyId: string | null }, user: AuthUser) {
-    if (user.id === p.userId || STAFF_ROLES.includes(user.role)) return true;
+  /**
+   * Who may manage a listing: its creator and members of its agency. Staff may VIEW every listing,
+   * but change other people's listings only through the moderation endpoints (reason, notification, audit log).
+   */
+  private async canManage(p: { userId: string; agencyId: string | null }, user: AuthUser, mode: 'view' | 'write' = 'view') {
+    if (user.id === p.userId) return true;
+    if (mode === 'view' && STAFF_ROLES.includes(user.role)) return true;
     if (!p.agencyId) return false;
     return (await this.prisma.agencyMember.count({ where: { agencyId: p.agencyId, userId: user.id } })) > 0;
   }
@@ -475,8 +481,15 @@ export class PropertiesService implements OnModuleInit, OnModuleDestroy {
   private async loadManageable(id: string, user: AuthUser) {
     const p = await this.prisma.property.findUnique({ where: { id }, include: LISTING_INCLUDE });
     if (!p) throw new NotFoundException('Property not found');
-    if (!(await this.canManage(p, user))) throw new ForbiddenException('You cannot modify this listing');
+    if (!(await this.canManage(p, user, 'write'))) throw new ForbiddenException('You cannot modify this listing');
     return p;
+  }
+
+  /** Deleting or archiving: only the creator or an OWNER of the listing's agency (not every agency member). */
+  private async assertCanRemove(p: { userId: string; agencyId: string | null }, user: AuthUser) {
+    if (user.id === p.userId) return;
+    const owner = p.agencyId ? await this.prisma.agencyMember.count({ where: { agencyId: p.agencyId, userId: user.id, role: 'OWNER' } }) : 0;
+    if (!owner) throw new ForbiddenException({ message: 'Only the creator or the agency owner can remove this listing', code: 'OWNER_REQUIRED' });
   }
 
   private async assertAgencyMember(userId: string, agencyId: string) {

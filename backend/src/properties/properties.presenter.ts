@@ -77,6 +77,8 @@ export function presentPublic(p: ListingRow, storage: StorageService) {
       type: commercial ? ('COMMERCIAL' as const) : ('PRIVATE' as const),
       name: commercial ? p.agency!.name : displayName(p.user.name),
       phone: p.showPhone ? p.user.publicPhone : null,
+      // WhatsApp only with the advertiser's explicit consent, and only for a shown phone number.
+      whatsapp: p.showPhone && p.showWhatsapp && !!p.user.publicPhone,
       // Commercial advertisers must identify themselves (provider information).
       agency: commercial
         ? {
@@ -103,6 +105,7 @@ export function presentPrivate(p: ListingRow, storage: StorageService, extra: { 
     address: p.address,
     showExactAddress: p.showExactAddress,
     showPhone: p.showPhone,
+    showWhatsapp: p.showWhatsapp,
     statusReason: p.statusReason,
     agencyId: p.agencyId,
     userId: p.userId,

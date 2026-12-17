@@ -186,6 +186,8 @@ export class AdminService {
       const p = await this.prisma.property.update({ where: { id: report.targetId }, data: { status: 'REJECTED', statusReason: dto.reason } });
       affectedUserId = p.userId;
     } else if (dto.action === 'suspend_user') {
+      // Moderators handle content; suspending accounts is an administrator decision.
+      if (actor.role !== 'ADMIN') throw new ForbiddenException({ message: 'Only administrators can suspend accounts', code: 'ADMIN_REQUIRED' });
       const userId = report.targetType === 'USER' ? report.targetId : report.targetType === 'LISTING' ? (await this.prisma.property.findUniqueOrThrow({ where: { id: report.targetId } })).userId : (await this.prisma.message.findUniqueOrThrow({ where: { id: report.targetId } })).senderId;
       if (!userId) throw new BadRequestException('The author of this message has deleted their account');
       await this.setUserStatus(actor, userId, { status: 'SUSPENDED', reason: dto.reason, until: new Date(Date.now() + 14 * 86_400_000).toISOString() });
@@ -218,6 +220,11 @@ export class AdminService {
     const appeal = await this.prisma.appeal.findUnique({ where: { id } });
     if (!appeal) throw new NotFoundException();
     if (appeal.status !== 'OPEN') throw new BadRequestException('Appeal already decided');
+    // An appeal is reviewed by someone other than the person who made the original decision.
+    const ownDecision =
+      (await this.prisma.auditLog.count({ where: { actorId: actor.id, targetId: appeal.targetId, OR: [{ action: { startsWith: 'moderation.' } }, { action: { startsWith: 'admin.user' } }] } })) +
+      (await this.prisma.report.count({ where: { decidedById: actor.id, targetId: appeal.targetId } }));
+    if (ownDecision > 0) throw new ForbiddenException({ message: 'Appeals must be decided by a different reviewer', code: 'SAME_REVIEWER' });
     if (dto.decision === 'REVERSED') {
       if (appeal.targetType === 'LISTING') await this.prisma.property.update({ where: { id: appeal.targetId }, data: { status: 'PENDING_REVIEW', statusReason: null } });
       if (appeal.targetType === 'USER') await this.prisma.user.update({ where: { id: appeal.targetId }, data: { status: 'ACTIVE', suspendedUntil: null, statusReason: null } });

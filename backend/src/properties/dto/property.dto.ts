@@ -116,6 +116,9 @@ export class CreatePropertyDto {
   @IsOptional() @IsBoolean()
   showPhone?: boolean;
 
+  @ApiPropertyOptional({ description: 'Show a WhatsApp button for the public phone (requires showPhone)' }) @IsOptional() @IsBoolean()
+  showWhatsapp?: boolean;
+
   @ApiPropertyOptional({ enum: EnergyCertificateType }) @IsOptional() @IsEnum(EnergyCertificateType)
   energyCertificateType?: EnergyCertificateType;
 
