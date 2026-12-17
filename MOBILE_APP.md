@@ -26,6 +26,12 @@ In **Android Studio**: wait for Gradle sync → *Run ▶* to test on a phone/emu
 
 In **Xcode**: select the *App* target → *Signing & Capabilities* → choose your team → *Product › Archive* to upload to App Store Connect.
 
+## What the app build contains
+
+`npm run build:app` creates a static export (`BUILD_TARGET=app`): listings open via `/property/?id=…` instead of the server-rendered `/l/<id>/` pages. The login token is stored in the iOS Keychain / Android Keystore (secure storage plugin), Android backups are disabled, and links `makaan24://…` (e.g. `makaan24://l/<id>`) open inside the app. HTTPS App Links / Universal Links need the final domain plus `/.well-known/assetlinks.json` and `apple-app-site-association` – add them when the domain is fixed.
+
+Store checklist: privacy policy URL = `https://<domain>/datenschutz/`, account deletion is available in the app (Konto › Sicherheit & Datenschutz), data-safety / privacy labels: email, name, optional phone, photos, messages; no tracking, no ads SDKs.
+
 ## After changing the web code
 
 ```bash

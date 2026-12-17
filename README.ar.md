@@ -12,26 +12,16 @@
 
 ## التشغيل على اللابتوب
 
-المتطلبات: Node.js 22 أو أحدث، و Docker Desktop.
+المتطلبات: Node.js 22 (`nvm use`) و Docker Desktop.
 
 ```bash
-# 1) قاعدة البيانات
-docker compose -f docker-compose.dev.yml up -d
-
-# 2) السيرفر (API) — http://localhost:3001/api
-cd backend
-cp .env.example .env     # عدّل DATABASE_URL إلى: postgresql://makaan:makaan@localhost:5432/makaan24
-npm install
-npx prisma migrate deploy
-npm run build && npm run db:seed:demo    # بيانات تجريبية (يطبع كلمة سر حساب التجربة)
-npm run start:dev
-
-# 3) الموقع — http://localhost:3000 (بتيرمينال تاني)
-cd frontend
-cp .env.example .env.local
-npm install
-npm run dev
+npm run dev:up     # قاعدة البيانات (127.0.0.1:55432) + Mailpit لرسائل البريد (http://localhost:8025) + الترحيلات + السيرفر + الموقع
+npm run dev:down   # إيقاف كل شي مع الحفاظ على البيانات
 ```
+
+الموقع: http://localhost:3000 · الـ API: http://localhost:3001/api
+بيانات تجريبية: `cd backend && npm run db:seed:demo` (للتطوير فقط).
+أول حساب مدير: `cd backend && npm run admin:create -- --email you@example.org --name "الاسم"` ← افتح الرابط لمرة واحدة، اختر كلمة سر، وفعّل التحقق بخطوتين (إلزامي للمدراء).
 
 ## النشر على الإنترنت
 
@@ -50,6 +40,9 @@ npm run cap:ios        # على الماك مع Xcode
 
 ## قبل الإطلاق
 
-- عبّي **الـ Impressum** وراجع **سياسة الخصوصية** بصفحة `legal` (إلزامي بألمانيا).
-- استخدم كلمات سر قوية بملف `.env` ولا ترفعه على GitHub أبداً.
-- فعّل نسخ احتياطي يومي لقاعدة البيانات والصور.
+كل شي عن الإطلاق موجود بمجلد [`docs/launch/`](docs/launch/): الحالة، الأمان، التوافق القانوني بألمانيا، التشغيل، النسخ الاحتياطي، الحوادث، التراجع، التكاليف، وقرار الإطلاق.
+
+- الإطلاق العام **ممنوع تقنياً** لحتى تنعبّى بيانات الـ Impressum الحقيقية (`OPERATOR_*`).
+- النصوص القانونية فيها أماكن فاضية `[...]` لازم يعبيها ويراجعها محامي.
+- لا ترفع ملفات `.env` على GitHub أبداً.
+- النسخ الاحتياطي مشفّر بـ `scripts/backup.sh` ولازم يكون في نسخة خارج السيرفر.

@@ -46,10 +46,21 @@ for i in $(seq 1 40); do
   [ "$i" = 40 ] && fail "PostgreSQL did not become ready"
   sleep 1
 done
+# Older volumes were created before the test database existed: add it (never touches other databases).
+if ! "${COMPOSE[@]}" exec -T db psql -U makaan -d makaan24 -tAc "select 1 from pg_database where datname='makaan24_test'" | grep -q 1; then
+  "${COMPOSE[@]}" exec -T db psql -U makaan -d makaan24 -qc "CREATE DATABASE makaan24_test" && say "Created test database makaan24_test"
+fi
 
 # 6. Dependencies, migrations, reference data
-[ -d backend/node_modules ] || (cd backend && npm ci)
-[ -d frontend/node_modules ] || (cd frontend && npm ci)
+# Reinstall when package-lock.json changed since the last install (e.g. after pulling dependency updates).
+for app in backend frontend; do
+  want=$(shasum -a 256 "$app/package-lock.json" 2>/dev/null || sha256sum "$app/package-lock.json")
+  have=$(cat "$app/node_modules/.makaan24-lock" 2>/dev/null || true)
+  if [ ! -d "$app/node_modules" ] || [ "${want%% *}" != "$have" ]; then
+    say "Installing $app dependencies"
+    (cd "$app" && npm ci) && echo "${want%% *}" > "$app/node_modules/.makaan24-lock"
+  fi
+done
 say "Applying database migrations"
 (cd backend && npx prisma generate >/dev/null && npx prisma migrate deploy && npm run build >/dev/null && node dist/seed.js)
 

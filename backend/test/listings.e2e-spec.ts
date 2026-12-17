@@ -91,7 +91,7 @@ describe('Listings, privacy & images (e2e)', () => {
     await ctx.http().post(url).set(bearer(owner.token)).attach('images', Buffer.from('MZ\x90\x00'), { filename: 'x.exe', contentType: 'application/octet-stream' }).expect(400);
     await ctx.http().post(url).set(bearer(owner.token)).attach('images', await jpeg(50, 50), { filename: 't.jpg', contentType: 'image/jpeg' }).expect(400);
     const many = ctx.http().post(url).set(bearer(owner.token));
-    for (let i = 0; i < 5; i++) many.attach('images', await jpeg(), { filename: `${i}.jpg`, contentType: 'image/jpeg' });
+    for (let i = 0; i < 5; i++) void many.attach('images', await jpeg(), { filename: `${i}.jpg`, contentType: 'image/jpeg' });
     await many.expect(400);
   });
 

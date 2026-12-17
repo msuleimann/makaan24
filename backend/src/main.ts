@@ -62,5 +62,8 @@ async function bootstrap() {
 }
 
 if (require.main === module) {
-  bootstrap();
+  bootstrap().catch((err) => {
+    console.error('Failed to start Makaan24 API', err);
+    process.exit(1);
+  });
 }

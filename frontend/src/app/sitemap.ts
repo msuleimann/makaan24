@@ -1,6 +1,7 @@
 import type { MetadataRoute } from 'next';
 import { INDEXABLE, SERVER_API, SITE_URL } from '@/lib/server/listing';
 
+export const dynamic = 'force-static';
 export const revalidate = 3600;
 
 const STATIC = ['', '/search/', '/impressum/', '/datenschutz/', '/agb/', '/inseratsregeln/', '/barrierefreiheit/', '/melden/', '/kontakt/', '/about/'];

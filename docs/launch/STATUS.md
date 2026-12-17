@@ -1,18 +1,12 @@
-# Makaan24 – Launch status
+# Launch work – status
 
-Branch: `launch/hardening` · Last update: 2026-12-17 (batch 1 of 5)
+Branch: `launch/hardening` (based on `29d1ae2`). Release: API 1.2.0.
 
-## Done (with evidence)
-- Batch 0 – run reliability: Node pinned (`.nvmrc` 22, engines), `prisma generate` works without DATABASE_URL (reproduced and fixed), dev DB port configurable (default 55432) with preserved volume, `npm run dev:up` / `dev:down`, Mailpit for local mail, test-DB guard (`TEST_DATABASE_URL`, name must end in `_test`).
-- Batch 1 – security & privacy backend: see evidence/e2e-batch1.txt (38 e2e + 16 unit tests passing, no pg deprecation warning, no open handles, no forceExit).
+| Batch | Content | State |
+|---|---|---|
+| 0 – run reliability | Node 22 pinned (.nvmrc, engines, CI, Docker); `npm run dev:up`/`dev:down`; DB 127.0.0.1:55432 with kept volume; `prisma generate` works without `.env`; pg warning + Jest open handles fixed without forceExit; liveness/readiness probes | ✅ (Docker steps verified in CI / on the Mac) |
+| 1 – security & privacy backend | argon2id, email verification, reset, change email/password, sessions + refresh rotation with reuse detection, HttpOnly cookie + CSRF header, TOTP 2FA mandatory for staff, audit log, minimal public responses, signed private media, upload hardening (EXIF removal, limits, quotas, orphan cleanup), rate limits, env validation; listing lifecycle + German mandatory fields; risk flags + human review; DSA reports/appeals; messages, favorites, saved searches, notifications, agencies, admin API, payments sandbox | ✅ 38 e2e + 16 unit tests |
+| 2 – frontend | in-memory access token, secure storage in app, account security (2FA QR, sessions), listing lifecycle UI, Germany fields, messages, favorites, saved searches, notifications, admin panel, agency, reports/appeals | ✅ |
+| 3 – compliance & launch | legal pages de/en/ar (Impressum from server config, privacy, terms, listing rules, accessibility, DSA, contact), placeholder gate, COMPLIANCE.md; SSR listing pages with canonical/JSON-LD/404, sitemap, robots (closed unless `SEO_INDEXING=true`), noindex for private pages; privacy-safe service worker; deep links; prod compose with Caddy (HSTS, CSP); dependency upgrades to 0 known vulns; CI; encrypted backup/restore scripts + test; load test; browser smoke + axe; docs | ✅ |
 
-## In progress
-- Batch 2/3: web & app frontend for all new features, legal pages, SEO, accessibility.
-
-## Blockers (external)
-- Legal operator identity (Impressum) – needs the real operator data.
-- Docker image build & Compose test – not possible in the cloud workspace (no Docker daemon); planned on the developer Mac.
-- WebKit/Firefox browser tests – only Chromium available in the workspace.
-
-## Next step
-Frontend rework (auth with cookies/secure storage, listing lifecycle, Germany fields, admin panel, messages, reports, legal pages).
+Open (needs humans): see LAUNCH-DECISION.md and the question list in the final summary.

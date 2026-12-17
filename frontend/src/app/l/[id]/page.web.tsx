@@ -5,14 +5,14 @@ import { fetchListing, INDEXABLE, SITE_URL } from '@/lib/server/listing';
 
 export const revalidate = 300;
 
-type Params = { params: { id: string } };
+type Params = { params: Promise<{ id: string }> };
 
 function absolute(url: string) {
   return url.startsWith('http') ? url : `${SITE_URL}${url}`;
 }
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
-  const p = await fetchListing(params.id);
+  const p = await fetchListing((await params).id);
   if (!p) return { title: 'Not found', robots: { index: false } };
   const description = p.description.replace(/\s+/g, ' ').slice(0, 160);
   const url = `${SITE_URL}/l/${p.id}/`;
@@ -27,7 +27,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 
 /** Server-rendered public listing page (web build only). Unknown or non-public ids return HTTP 404. */
 export default async function ListingPage({ params }: Params) {
-  const p = await fetchListing(params.id);
+  const p = await fetchListing((await params).id);
   if (!p) notFound();
   const jsonLd = {
     '@context': 'https://schema.org',

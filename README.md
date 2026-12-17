@@ -37,34 +37,31 @@ docker-compose.dev.yml   local PostgreSQL for development
 
 ## Run locally
 
-Requirements: Node.js 22+, Docker (or a local PostgreSQL 16).
+Requirements: Node.js 22 (`nvm use`), Docker Desktop.
 
 ```bash
-# 1. Database
-docker compose -f docker-compose.dev.yml up -d
-
-# 2. API  (http://localhost:3001/api, docs at /api/docs)
-cd backend
-cp .env.example .env            # set DATABASE_URL=postgresql://makaan:makaan@localhost:5432/makaan24
-npm install
-npx prisma migrate deploy
-npm run build && npm run db:seed:demo   # amenities + demo listings (prints the demo password)
-npm run start:dev
-
-# 3. Web app (http://localhost:3000) — in a second terminal
-cd frontend
-cp .env.example .env.local
-npm install
-npm run dev
+npm run dev:up     # DB (127.0.0.1:55432) + Mailpit (http://localhost:8025), migrations, seed, API + web
+npm run dev:down   # stop everything, keep the database
 ```
+
+Web: http://localhost:3000 · API: http://localhost:3001/api (Swagger at /api/docs in development).
+Demo data: `cd backend && npm run db:seed:demo` (development only, prints a generated demo password).
+First admin: `cd backend && npm run admin:create -- --email you@example.org --name "Your Name"` → open the one-time link, set a password, enable 2FA.
 
 ## Tests
 
 ```bash
 cd backend
-npm test            # unit tests
-npm run test:e2e    # API end-to-end tests (needs DATABASE_URL)
+npm test                 # unit tests
+npm run test:e2e         # API integration tests on TEST_DATABASE_URL (database name must end with _test)
+cd ../frontend
+npm run type-check && npm run lint && npm run build && npm run build:app
+node e2e/smoke.mjs       # browser smoke test, see docs/launch/TEST-EVIDENCE.md
 ```
+
+## Launch documentation
+
+Everything about the launch – status, security, compliance (DSGVO, DDG, TDDDG, DSA, GEG/GModG, WoVermRG, BFSG …), operations, backups, incidents, rollback, costs and the go/no-go decision – is in [`docs/launch/`](docs/launch/).
 
 ## API overview
 

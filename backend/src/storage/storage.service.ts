@@ -72,7 +72,7 @@ export class StorageService implements OnModuleInit, OnModuleDestroy {
     }
     await this.acquire();
     try {
-      let meta: sharp.Metadata;
+      let meta: Awaited<ReturnType<ReturnType<typeof sharp>["metadata"]>>;
       try {
         meta = await sharp(file.buffer, { limitInputPixels: MAX_INPUT_PIXELS }).metadata();
       } catch {

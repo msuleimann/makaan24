@@ -44,6 +44,7 @@ services:
         NEXT_PUBLIC_API_URL: https://${DOMAIN}/api
         NEXT_PUBLIC_SITE_URL: https://${DOMAIN}
         NEXT_PUBLIC_DEFAULT_LOCALE: ${DEFAULT_LOCALE:-de}
+        SEO_INDEXING: ${SEO_INDEXING:-false}
     restart: unless-stopped
     depends_on:
       api:
