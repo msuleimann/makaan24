@@ -10,6 +10,7 @@ const target = process.env.BUILD_TARGET === 'app' ? 'app' : 'web';
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  outputFileTracingRoot: __dirname,
   output: target === 'app' ? 'export' : 'standalone',
   pageExtensions: target === 'app' ? ['tsx', 'ts'] : ['web.tsx', 'web.ts', 'tsx', 'ts'],
   trailingSlash: true,

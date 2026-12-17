@@ -45,7 +45,7 @@ jobs:
       - name: Apply migrations to the CI test database
         run: DATABASE_URL=$TEST_DATABASE_URL npx prisma migrate deploy
       - name: Schema drift check (migrations match schema.prisma)
-        run: DATABASE_URL=$TEST_DATABASE_URL npx prisma migrate diff --from-url "$TEST_DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code
+        run: DATABASE_URL=$TEST_DATABASE_URL npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code
       - run: npx tsc --noEmit -p tsconfig.json
       - run: npm run lint
       - run: npm test
@@ -125,7 +125,7 @@ jobs:
         run: |
           npm ci
           npm run build
-          cp -r .next/static .next/standalone/.next/ && cp -r public .next/standalone/
+          npm run prestart
           (cd .next/standalone && PORT=3000 HOSTNAME=127.0.0.1 nohup node server.js > ../../../web.log 2>&1 &)
       - name: Wait for both servers
         run: |

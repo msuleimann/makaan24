@@ -23,7 +23,8 @@ export async function createApp(): Promise<Ctx> {
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
   const app = moduleRef.createNestApplication<NestExpressApplication>({ rawBody: true });
   configureApp(app);
-  await app.init();
+  // Keep one loopback listener per suite so keep-alive sockets remain valid between requests.
+  await app.listen(0, '127.0.0.1');
   const stamp = `${Date.now()}${Math.floor(Math.random() * 1000)}`;
   return {
     app,
