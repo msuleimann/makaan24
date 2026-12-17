@@ -264,6 +264,12 @@ model Property {
   city               String
   district           String?
   postalCode         String?
+  /// Language-independent place keys (see src/places/places.data.ts); null when the place is not in the gazetteer.
+  regionKey          String?
+  cityKey            String?
+  districtKey        String?
+  /// Demo/sample data created by `seed --demo`; always labelled in the interface.
+  isDemo             Boolean            @default(false)
   /// Street and house number. Only public when showExactAddress = true.
   address            String
   showExactAddress   Boolean            @default(false)
@@ -306,6 +312,9 @@ model Property {
   @@index([userId])
   @@index([contentHash])
   @@index([expiresAt])
+  @@index([cityKey])
+  @@index([districtKey])
+  @@index([regionKey])
 }
 
 model PropertyImage {

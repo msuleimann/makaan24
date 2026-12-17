@@ -17,6 +17,8 @@ import { buildSearchText, expandTerm, normalizeSearch } from '../common/search-t
 import { Prisma, PropertyStatus, PropertyType } from '../generated/prisma/client';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { marketOf } from '../places/markets';
+import { PlacesService } from '../places/places.service';
 import { StorageService, StoredImage } from '../storage/storage.service';
 import { CreatePropertyDto, ListingAction, PropertyQueryDto, UpdatePropertyDto } from './dto/property.dto';
 import { LISTING_INCLUDE, ListingRow, presentPrivate, presentPublic } from './properties.presenter';
@@ -61,6 +63,7 @@ export class PropertiesService implements OnModuleInit, OnModuleDestroy {
     private readonly storage: StorageService,
     private readonly audit: AuditService,
     private readonly notifications: NotificationsService,
+    private readonly places: PlacesService,
     config: ConfigService,
   ) {
     this.maxImages = config.getOrThrow<number>('MAX_IMAGES_PER_PROPERTY');
@@ -104,6 +107,15 @@ export class PropertiesService implements OnModuleInit, OnModuleDestroy {
     eq('type', query.type);
     eq('currency', query.currency);
     eq('countryCode', query.countryCode);
+    if (query.place) {
+      const place = this.places.get(query.place);
+      if (!place) throw new BadRequestException({ message: 'Unknown place', code: 'UNKNOWN_PLACE' });
+      if (query.countryCode && query.countryCode !== place.country) {
+        throw new BadRequestException({ message: 'The place is not in the selected country', code: 'PLACE_COUNTRY_MISMATCH' });
+      }
+      const column = place.kind === 'district' ? 'districtKey' : place.kind === 'city' ? 'cityKey' : 'regionKey';
+      and.push({ [column]: place.key } as Prisma.PropertyWhereInput);
+    }
     if (query.postalCode) and.push({ postalCode: { startsWith: query.postalCode.replace(/\s/g, '') } });
     if (query.bedrooms !== undefined) and.push({ bedrooms: { gte: query.bedrooms } });
     if (query.rooms !== undefined) and.push({ rooms: { gte: query.rooms } });
@@ -178,9 +190,13 @@ export class PropertiesService implements OnModuleInit, OnModuleDestroy {
   async stats() {
     const [available, cities] = await Promise.all([
       this.prisma.property.count({ where: this.publicWhere() }),
-      this.prisma.property.groupBy({ by: ['city'], where: this.publicWhere(), _count: { city: true }, orderBy: { _count: { city: 'desc' } }, take: 8 }),
+      this.prisma.property.groupBy({ by: ['cityKey', 'countryCode'], where: { ...this.publicWhere(), cityKey: { not: null } }, _count: { _all: true }, orderBy: { _count: { cityKey: 'desc' } }, take: 12 }),
     ]);
-    return { available, cities: cities.map((c) => ({ city: c.city, count: c._count.city })) };
+    return {
+      available,
+      // Cities with published listings, with names in all three languages (from the place keys).
+      cities: cities.map((c) => ({ key: c.cityKey!, countryCode: c.countryCode, names: this.places.get(c.cityKey)?.names, count: c._count._all })),
+    };
   }
 
   /** Published listing ids for sitemaps. */
@@ -198,6 +214,7 @@ export class PropertiesService implements OnModuleInit, OnModuleDestroy {
     if (dto.agencyId) await this.assertAgencyMember(user.id, dto.agencyId);
 
     const { featureIds, lat, lng, ...data } = dto;
+    this.assertCurrency(data.countryCode, data.currency);
     const features = featureIds?.length ? await this.validFeatureIds(featureIds) : [];
     const created = await this.prisma.property.create({
       data: {
@@ -221,6 +238,7 @@ export class PropertiesService implements OnModuleInit, OnModuleDestroy {
     if (dto.agencyId) await this.assertAgencyMember(user.id, dto.agencyId);
     const { featureIds, lat, lng, ...data } = dto;
     const merged = { ...current, ...data };
+    this.assertCurrency(merged.countryCode, merged.currency);
     const features = featureIds ? await this.validFeatureIds(featureIds) : undefined;
 
     await this.prisma.$transaction(async (tx) => {
@@ -382,12 +400,27 @@ export class PropertiesService implements OnModuleInit, OnModuleDestroy {
 
   // ───────────────────────────── helpers ─────────────────────────────
 
-  private derived(d: { title?: string; description?: string; city?: string; district?: string | null; postalCode?: string | null; country?: string; purpose?: string; rentPeriod?: string | null }) {
+  private derived(d: { title?: string; description?: string; city?: string; district?: string | null; postalCode?: string | null; country?: string; countryCode?: string | null; purpose?: string; rentPeriod?: string | null }) {
+    const keys = this.places.resolve(d.countryCode, d.city, d.district);
+    // Place names in all three languages make free-text search work across languages ("Mezzeh" finds "المزة").
+    const placeNames = [keys.cityKey, keys.districtKey, keys.regionKey].flatMap((k) => {
+      const p = this.places.get(k);
+      return p ? [p.names.ar, p.names.de, p.names.en] : [];
+    });
     return {
-      searchText: buildSearchText([d.title, d.description, d.city, d.district, d.postalCode, d.country]),
+      ...keys,
+      searchText: buildSearchText([d.title, d.description, d.city, d.district, d.postalCode, d.country, ...placeNames]),
       contentHash: d.title && d.description ? sha256(normalizeSearch(`${d.title} ${d.description}`)) : undefined,
       rentPeriod: d.purpose === 'RENT' ? ((d.rentPeriod as 'MONTHLY' | 'SHORT_TERM' | null) ?? 'MONTHLY') : null,
     };
+  }
+
+  /** Listings are priced in a currency of their market (EUR in Germany, USD or SYP in Syria); no silent conversion. */
+  private assertCurrency(countryCode: string | null | undefined, currency: string | null | undefined) {
+    const market = marketOf(countryCode);
+    if (market && currency && !market.currencies.includes(currency as 'EUR')) {
+      throw new BadRequestException({ message: `Listings in ${market.code} must be priced in ${market.currencies.join(' or ')}`, code: 'CURRENCY_NOT_ALLOWED', allowed: market.currencies });
+    }
   }
 
   /** Mandatory information before a listing can be published (incl. German legal requirements). */

@@ -12,6 +12,7 @@ import { EngagementModule } from './engagement/engagement.module';
 import { MailModule } from './mail/mail.service';
 import { MessagesModule } from './messages/messages.module';
 import { NotificationsModule } from './notifications/notifications.service';
+import { PlacesModule } from './places/places.module';
 import { PaymentsModule } from './payments/payments.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { PropertiesModule } from './properties/properties.module';
@@ -20,6 +21,7 @@ import { TrustModule } from './trust/trust.module';
 
 @Module({
   imports: [
+    PlacesModule,
     ConfigModule.forRoot({ isGlobal: true, validate: validateEnv, envFilePath: process.env.APP_ENV === 'test' ? [] : ['.env'] }),
     // In-memory rate limits are per process. With several API replicas, configure a shared store (e.g. Redis) – see docs/launch/SECURITY.md.
     ThrottlerModule.forRoot({

@@ -1,4 +1,5 @@
 import { Prisma } from '../generated/prisma/client';
+import { shortPlaceNames } from '../places/places.service';
 import { StorageService } from '../storage/storage.service';
 
 /** Data loaded for every listing response. Never selects advertiser email or private phone. */
@@ -40,6 +41,8 @@ export function presentPublic(p: ListingRow, storage: StorageService) {
     heatingCosts: p.heatingCosts,
     heatingInServiceCharges: p.heatingInServiceCharges,
     totalRent: totalRent(p),
+    /** Sale price per m² in the listing's own currency (only for sales with a known area). */
+    pricePerSqm: p.purpose === 'SALE' && p.area > 0 ? Math.round(p.price / p.area) : null,
     deposit: p.deposit,
     commission: p.commission,
     area: p.area,
@@ -54,6 +57,9 @@ export function presentPublic(p: ListingRow, storage: StorageService) {
     city: p.city,
     district: p.district,
     postalCode: p.postalCode,
+    place: { regionKey: p.regionKey, cityKey: p.cityKey, districtKey: p.districtKey },
+    /** District and city in ar/de/en when the place is known, so the location follows the interface language. */
+    placeNames: shortPlaceNames(p),
     address: p.showExactAddress ? p.address : null,
     latApprox: p.latApprox,
     lngApprox: p.lngApprox,
@@ -63,6 +69,7 @@ export function presentPublic(p: ListingRow, storage: StorageService) {
     features: p.features.map((f) => f.feature),
     images: p.images.map((i) => ({ id: i.id, url: storage.publicImageUrl(i.storageKey), width: i.width, height: i.height })),
     featured: !!p.featuredUntil && p.featuredUntil > new Date(),
+    isDemo: p.isDemo,
     publishedAt: p.publishedAt,
     updatedAt: p.updatedAt,
     advertiser: {

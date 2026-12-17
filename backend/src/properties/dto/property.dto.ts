@@ -19,6 +19,8 @@ import {
 } from 'class-validator';
 import { CountryCode, Currency, EnergyCertificateType, ListingPurpose, PropertyType, RentPeriod } from '../../generated/prisma/client';
 
+import { localNumber } from '../../common/numbers';
+
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 const MONEY = { maxDecimalPlaces: 2 };
 
@@ -179,15 +181,18 @@ export class PropertyQueryDto {
   @ApiPropertyOptional() @IsOptional() @Transform(trim) @IsString() @MaxLength(80)
   city?: string;
 
+  @ApiPropertyOptional({ description: 'Place key from GET /places (region, city or district), language-independent' })
+  @IsOptional() @Matches(/^[a-z]{2}-[a-z0-9-]{2,60}$/) place?: string;
+
   @ApiPropertyOptional({ description: 'Postal code or its beginning' })
   @IsOptional() @Transform(trim) @Matches(/^[A-Za-z0-9 -]{1,10}$/) postalCode?: string;
 
-  @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsNumber() @Min(0) minPrice?: number;
-  @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsNumber() @Min(0) maxPrice?: number;
-  @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsNumber() @Min(0) minArea?: number;
-  @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsNumber() @Min(0) maxArea?: number;
-  @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsInt() @Min(0) bedrooms?: number;
-  @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsNumber() @Min(0) rooms?: number;
+  @ApiPropertyOptional() @IsOptional() @Transform(localNumber) @IsNumber() @Min(0) minPrice?: number;
+  @ApiPropertyOptional() @IsOptional() @Transform(localNumber) @IsNumber() @Min(0) maxPrice?: number;
+  @ApiPropertyOptional() @IsOptional() @Transform(localNumber) @IsNumber() @Min(0) minArea?: number;
+  @ApiPropertyOptional() @IsOptional() @Transform(localNumber) @IsNumber() @Min(0) maxArea?: number;
+  @ApiPropertyOptional() @IsOptional() @Transform(localNumber) @IsInt() @Min(0) bedrooms?: number;
+  @ApiPropertyOptional() @IsOptional() @Transform(localNumber) @IsNumber() @Min(0) rooms?: number;
 
   @ApiPropertyOptional({ enum: SORT_OPTIONS, default: 'newest' }) @IsOptional() @IsIn(SORT_OPTIONS)
   sort: SortOption = 'newest';
