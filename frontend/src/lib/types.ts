@@ -47,6 +47,8 @@ export interface Advertiser {
   type: 'PRIVATE' | 'COMMERCIAL';
   name: string;
   phone: string | null;
+  /** Advertiser agreed to WhatsApp contact for the shown phone. */
+  whatsapp?: boolean;
   agency: null | {
     id: string;
     name: string;
@@ -113,9 +115,11 @@ export interface Property {
   updatedAt: string;
   advertiser: Advertiser;
   canManage?: boolean;
+  canEdit?: boolean;
   // owner / staff only
   showExactAddress?: boolean;
   showPhone?: boolean;
+  showWhatsapp?: boolean;
   statusReason?: string | null;
   agencyId?: string | null;
   userId?: string;
@@ -156,6 +160,7 @@ export interface PropertyInput {
   address: string;
   showExactAddress?: boolean;
   showPhone?: boolean;
+  showWhatsapp?: boolean;
   energyCertificateType?: EnergyCertificateType;
   energyValue?: number;
   energyValueElectricity?: number;

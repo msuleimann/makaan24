@@ -147,9 +147,10 @@ export class PropertiesService implements OnModuleInit, OnModuleDestroy {
     if (!p) throw new NotFoundException('Property not found');
     const isPublic = p.status === 'PUBLISHED' && (!p.expiresAt || p.expiresAt > new Date());
     const canManage = viewer ? await this.canManage(p, viewer) : false;
-    if (canManage) return { ...(await this.presentForOwner(p, viewer!)), canManage: true };
+    // canManage: may see the private view (incl. staff). canEdit: may change it through the owner endpoints.
+    if (canManage) return { ...(await this.presentForOwner(p, viewer!)), canManage: true, canEdit: await this.canManage(p, viewer!, 'write') };
     if (!isPublic) throw new NotFoundException('Property not found');
-    return { ...presentPublic(p, this.storage), canManage: false };
+    return { ...presentPublic(p, this.storage), canManage: false, canEdit: false };
   }
 
   async findMine(user: AuthUser) {

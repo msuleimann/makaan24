@@ -1,6 +1,33 @@
 import type { UxDictionary } from './ux.en';
 
 const ux: UxDictionary = {
+  wizard: {
+    stepOf: 'Schritt {n} von {total}',
+    steps: { basics: 'Was und wo', location: 'Adresse', price: 'Preis', details: 'Details', contact: 'Kontakt und Privatsphäre' },
+    next: 'Weiter',
+    back: 'Zurück',
+    saveAndPhotos: 'Entwurf speichern und Fotos hinzufügen',
+    countryHint: 'Das Land, in dem die Immobilie liegt. Ihre Telefonnummer und Ihr Wohnort spielen keine Rolle.',
+    postalRequired: 'Deutsche Postleitzahlen haben 5 Ziffern.',
+    savedLocal: 'Auf diesem Gerät gespeichert.',
+    offline: 'Keine Verbindung. Ihre Eingaben sind auf diesem Gerät gespeichert; wir versuchen es erneut, sobald Sie online sind.',
+    retryNow: 'Jetzt erneut versuchen',
+    contactTitle: 'Wie Interessenten Sie erreichen',
+    messagesAlways: 'Interessenten können Ihnen immer über Makaan24-Nachrichten schreiben – ohne Ihre E-Mail-Adresse oder Telefonnummer zu sehen.',
+    phoneOnProfile: 'Öffentliche Telefonnummer im Profil: {phone}',
+    noPhone: 'Noch keine öffentliche Telefonnummer im Profil.',
+    editPhone: 'Im Konto ändern',
+    phoneHint: 'Internationales Format mit Ländervorwahl, z. B. +49 … oder +963 … – unabhängig davon, wo die Immobilie liegt.',
+    whatsapp: 'Kontakt auch über WhatsApp anbieten',
+    whatsappHint: 'Nur mit Ihrer Zustimmung. WhatsApp ist ein Dienst von Meta; Nachrichten dort laufen nicht über Makaan24.',
+    photosStep: 'Fotos',
+    photosHint: 'Fotos werden vor dem Hochladen auf Ihrem Gerät verkleinert. Schlägt eines fehl, wird nur dieses erneut gesendet.',
+    moveEarlier: 'Foto nach vorne',
+    moveLater: 'Foto nach hinten',
+    preview: 'Vorschau',
+    previewHint: 'Sehen Sie die Anzeige so, wie andere sie sehen, bevor Sie veröffentlichen.',
+    unsavedRestored: 'Nicht gespeicherte Änderungen von diesem Gerät wurden wiederhergestellt.',
+  },
   market: {
     label: 'Immobilienmarkt',
     all: 'Alle Länder',

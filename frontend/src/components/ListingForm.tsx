@@ -1,10 +1,13 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { ChangeEvent, FormEvent, ReactNode, useEffect, useRef, useState } from 'react';
+import { ChangeEvent, FormEvent, ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { useI18n } from '@/i18n';
 import { api, ApiError, AgencyMembership } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { currenciesFor, MARKET_CODES } from '@/lib/market';
+import { parseLocalNumber } from '@/lib/numbers';
+import Link from 'next/link';
 import { errorMessage } from '@/lib/errors';
 import {
   COUNTRIES,
@@ -21,7 +24,6 @@ import {
 import { Alert, Spinner } from './States';
 
 const DRAFT_KEY = 'makaan24.listingDraft';
-const CITY_SUGGESTIONS = ['دمشق', 'حلب', 'حمص', 'حماة', 'اللاذقية', 'طرطوس', 'Berlin', 'Hamburg', 'München', 'Köln', 'Frankfurt am Main', 'Stuttgart', 'Düsseldorf', 'Saarbrücken', 'Leipzig'];
 const COUNTRY_NAMES: Record<CountryCode, string> = { DE: 'Deutschland', SY: 'سوريا', OTHER: '' };
 
 type Num = string;
@@ -30,7 +32,7 @@ interface FormState {
   serviceCharges: Num; heatingCosts: Num; heatingInServiceCharges: boolean; deposit: Num; commission: string;
   area: Num; rooms: Num; bedrooms: Num; bathrooms: Num; constructionYear: Num; type: PropertyInput['type'];
   countryCode: CountryCode; country: string; city: string; district: string; postalCode: string; address: string;
-  showExactAddress: boolean; showPhone: boolean;
+  showExactAddress: boolean; showPhone: boolean; showWhatsapp: boolean;
   energyCertificateType: string; energyValue: Num; energyValueElectricity: Num; energyCarrier: string; energyClass: string;
   agencyId: string; featureIds: string[];
 }
@@ -47,23 +49,34 @@ function initial(p: Property | undefined, locale: string): FormState {
     area: s(p?.area), rooms: s(p?.rooms), bedrooms: s(p?.bedrooms ?? 1), bathrooms: s(p?.bathrooms ?? 1), constructionYear: s(p?.constructionYear),
     type: p?.type ?? 'APARTMENT', countryCode: country, country: p?.country ?? COUNTRY_NAMES[country],
     city: p?.city ?? '', district: p?.district ?? '', postalCode: p?.postalCode ?? '', address: p?.address ?? '',
-    showExactAddress: p?.showExactAddress ?? false, showPhone: p?.showPhone ?? false,
+    showExactAddress: p?.showExactAddress ?? false, showPhone: p?.showPhone ?? false, showWhatsapp: p?.showWhatsapp ?? false,
     energyCertificateType: p?.energy?.certificateType ?? '', energyValue: s(p?.energy?.value), energyValueElectricity: s(p?.energy?.valueElectricity), energyCarrier: p?.energy?.carrier ?? '', energyClass: p?.energy?.class ?? '',
     agencyId: p?.agencyId ?? '', featureIds: p?.features.map((f) => f.id) ?? [],
   };
 }
 
-const toNum = (v: string) => (v.trim() === '' ? undefined : Number(v.replace(',', '.')));
+/** Accepts Arabic-Indic digits and local grouping (٨٠٬٠٠٠, 80.000, 80,000). */
+const toNum = (v: string) => (v.trim() === '' ? undefined : parseLocalNumber(v));
 
-function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+function Section({ title, hint, children, hidden }: { title: string; hint?: string; children: ReactNode; hidden?: boolean }) {
   return (
-    <section className="card p-5 sm:p-6">
+    <section className="card p-5 sm:p-6" hidden={hidden}>
       <h2 className="text-lg font-bold">{title}</h2>
       {hint && <p className="hint !mt-1">{hint}</p>}
       <div className="mt-4 space-y-4">{children}</div>
     </section>
   );
 }
+
+/** Steps of a new listing and the fields each one validates. Existing listings show all sections at once. */
+const STEPS = [
+  { key: 'basics', fields: ['purpose', 'countryCode', 'type', 'title', 'description', 'agencyId'] },
+  { key: 'location', fields: ['postalCode', 'city', 'district', 'address', 'country'] },
+  { key: 'price', fields: ['price', 'currency', 'serviceCharges', 'heatingCosts', 'deposit', 'commission', 'rentPeriod'] },
+  { key: 'details', fields: ['area', 'rooms', 'bedrooms', 'bathrooms', 'constructionYear', 'energyCertificateType', 'energyValue', 'energyValueElectricity', 'energyCarrier', 'energyClass', 'featureIds'] },
+  { key: 'contact', fields: ['showExactAddress', 'showPhone', 'showWhatsapp'] },
+] as const;
+type StepKey = (typeof STEPS)[number]['key'];
 
 /** Listing details form. New listings are saved as drafts first; photos and publishing follow on the edit page. */
 export default function ListingForm({ property, onSaved }: { property?: Property; onSaved?: (p: Property) => void }) {
@@ -79,20 +92,28 @@ export default function ListingForm({ property, onSaved }: { property?: Property
   const [notice, setNotice] = useState<string | null>(null);
   const [restored, setRestored] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [offline, setOffline] = useState(false);
+  const [step, setStep] = useState(0);
+  const [placeHints, setPlaceHints] = useState<{ city: string[]; district: string[] }>({ city: [], district: [] });
   const submitting = useRef(false);
+  const wizard = !isEdit;
+  const draftKey = isEdit && property ? `${DRAFT_KEY}.${property.id}` : DRAFT_KEY;
+  const shown = (k: StepKey) => !wizard || STEPS[step].key === k;
 
   useEffect(() => {
     api.features().then(setFeatures).catch(() => setFeatures([]));
     api.myAgencies().then(setAgencies).catch(() => setAgencies([]));
   }, []);
 
-  // Local draft for new listings (survives reloads and app restarts; per device only).
+  // Local copy of the form (new listings and unsaved edits): survives reloads, app restarts and lost connections.
   useEffect(() => {
-    if (isEdit) return;
     try {
-      const saved = localStorage.getItem(DRAFT_KEY);
+      const saved = localStorage.getItem(draftKey);
       if (saved) {
-        setForm({ ...initial(undefined, locale), ...JSON.parse(saved) });
+        const parsed = JSON.parse(saved) as Partial<FormState> & { _step?: number };
+        const { _step, ...values } = parsed;
+        setForm({ ...initial(property, locale), ...values });
+        if (wizard && typeof _step === 'number') setStep(Math.min(_step, STEPS.length - 1));
         setRestored(true);
       }
     } catch {
@@ -100,26 +121,62 @@ export default function ListingForm({ property, onSaved }: { property?: Property
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  const dirty = useRef(false);
+  const latest = useRef({ form, step });
+  latest.current = { form, step };
+  const saveDraftNow = useCallback(() => {
+    if (isEdit && !dirty.current) return; // nothing to keep until the user changes something
+    try {
+      localStorage.setItem(draftKey, JSON.stringify({ ...latest.current.form, _step: latest.current.step }));
+    } catch {
+      /* storage full or unavailable */
+    }
+  }, [draftKey, isEdit]);
+  // Saved shortly after typing, immediately on step changes and submit, and when the page is hidden or closed.
   useEffect(() => {
-    if (isEdit) return;
-    const t = setTimeout(() => {
-      try {
-        localStorage.setItem(DRAFT_KEY, JSON.stringify(form));
-      } catch {
-        /* ignore */
-      }
-    }, 500);
+    const t = setTimeout(saveDraftNow, 300);
     return () => clearTimeout(t);
-  }, [form, isEdit]);
+  }, [form, step, saveDraftNow]);
+  useEffect(() => {
+    const flush = () => saveDraftNow();
+    window.addEventListener('pagehide', flush);
+    document.addEventListener('visibilitychange', flush);
+    return () => {
+      window.removeEventListener('pagehide', flush);
+      document.removeEventListener('visibilitychange', flush);
+    };
+  }, [saveDraftNow]);
+
+  // City and district suggestions from the place list of the property's country (any language works).
+  useEffect(() => {
+    const t = setTimeout(() => {
+      const q = form.city.trim();
+      if (q.length < 2 || form.countryCode === 'OTHER') return setPlaceHints((h) => ({ ...h, city: [] }));
+      api.places(q, locale, form.countryCode).then((r) => setPlaceHints((h) => ({ ...h, city: r.filter((p) => p.kind === 'city').map((p) => p.name) }))).catch(() => {});
+    }, 200);
+    return () => clearTimeout(t);
+  }, [form.city, form.countryCode, locale]);
+  useEffect(() => {
+    const t = setTimeout(() => {
+      const q = form.district.trim();
+      if (q.length < 2 || form.countryCode === 'OTHER') return setPlaceHints((h) => ({ ...h, district: [] }));
+      api.places(q, locale, form.countryCode).then((r) => setPlaceHints((h) => ({ ...h, district: r.filter((p) => p.kind === 'district').map((p) => p.name) }))).catch(() => {});
+    }, 200);
+    return () => clearTimeout(t);
+  }, [form.district, form.countryCode, locale]);
 
   const set = (k: keyof FormState) => (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
+    dirty.current = true;
     const value = e.target.type === 'checkbox' ? (e.target as HTMLInputElement).checked : e.target.value;
     setForm((f) => ({ ...f, [k]: value }));
     setErrors((er) => ({ ...er, [k]: undefined }));
   };
 
   const setCountry = (c: CountryCode) =>
-    setForm((f) => ({ ...f, countryCode: c, country: COUNTRY_NAMES[c] || (f.countryCode === 'OTHER' ? f.country : ''), currency: c === 'DE' ? 'EUR' : f.currency === 'EUR' ? 'USD' : f.currency }));
+    setForm((f) => {
+      const allowed = currenciesFor(c);
+      return { ...f, countryCode: c, country: COUNTRY_NAMES[c] || (f.countryCode === 'OTHER' ? f.country : ''), currency: allowed.includes(f.currency) ? f.currency : allowed[0], postalCode: c === 'DE' ? f.postalCode : '' };
+    });
 
   const de = form.countryCode === 'DE';
   const rent = form.purpose === 'RENT';
@@ -128,7 +185,7 @@ export default function ListingForm({ property, onSaved }: { property?: Property
   const building = residential || nonResidential;
   const energyWithValues = form.energyCertificateType === 'DEMAND' || form.energyCertificateType === 'CONSUMPTION';
 
-  const validate = () => {
+  const collectErrors = () => {
     const e: Partial<Record<keyof FormState, string>> = {};
     const min = (k: keyof FormState, n: number) => {
       const v = String(form[k] ?? '').trim();
@@ -146,7 +203,7 @@ export default function ListingForm({ property, onSaved }: { property?: Property
         if (required) e[k] = dict.form.required;
         return;
       }
-      const v = Number(raw.replace(',', '.'));
+      const v = parseLocalNumber(raw);
       if (!Number.isFinite(v) || v < minValue || (int && !Number.isInteger(v))) e[k] = dict.form.invalidNumber;
     };
     num('price');
@@ -160,9 +217,33 @@ export default function ListingForm({ property, onSaved }: { property?: Property
     num('deposit', { required: false });
     num('energyValue', { required: false });
     num('energyValueElectricity', { required: false });
-    if (form.postalCode && !/^[A-Za-z0-9 -]{3,10}$/.test(form.postalCode)) e.postalCode = dict.form.invalidNumber;
+    if (de && !/^[0-9]{5}$/.test(form.postalCode.trim())) e.postalCode = dict.ux.wizard.postalRequired;
+    else if (!de && form.postalCode && !/^[A-Za-z0-9 -]{3,10}$/.test(form.postalCode)) e.postalCode = dict.form.invalidNumber;
+    return e;
+  };
+  const validate = (only?: readonly string[]) => {
+    const all = collectErrors();
+    const e = only ? Object.fromEntries(Object.entries(all).filter(([k]) => only.includes(k))) : all;
     setErrors(e);
     return Object.keys(e).length === 0;
+  };
+  const focusFirstError = () => requestAnimationFrame(() => (document.querySelector('[aria-invalid="true"]') as HTMLElement | null)?.focus());
+  const goNext = () => {
+    setFormError(null);
+    if (!validate(STEPS[step].fields)) {
+      setFormError(dict.form.checkFields);
+      return focusFirstError();
+    }
+    latest.current = { form, step: Math.min(step + 1, STEPS.length - 1) };
+    saveDraftNow();
+    setStep((n) => Math.min(n + 1, STEPS.length - 1));
+    window.scrollTo({ top: 0 });
+  };
+  const goBack = () => {
+    setErrors({});
+    setFormError(null);
+    setStep((n) => Math.max(0, n - 1));
+    window.scrollTo({ top: 0 });
   };
 
   const payload = (): PropertyInput => ({
@@ -191,6 +272,7 @@ export default function ListingForm({ property, onSaved }: { property?: Property
     address: form.address.trim(),
     showExactAddress: form.showExactAddress,
     showPhone: form.showPhone,
+    showWhatsapp: form.showPhone && form.showWhatsapp,
     energyCertificateType: (de && building && form.energyCertificateType ? form.energyCertificateType : undefined) as PropertyInput['energyCertificateType'],
     energyValue: de && building && energyWithValues ? toNum(form.energyValue) : undefined,
     energyValueElectricity: de && nonResidential && energyWithValues ? toNum(form.energyValueElectricity) : undefined,
@@ -205,16 +287,28 @@ export default function ListingForm({ property, onSaved }: { property?: Property
     if (submitting.current) return; // prevents double submission on double click/tap
     setFormError(null);
     setNotice(null);
+    if (wizard && step < STEPS.length - 1) return goNext();
+    saveDraftNow(); // the device copy is current before anything goes over the network
     if (!validate()) {
       setFormError(dict.form.checkFields);
-      requestAnimationFrame(() => (document.querySelector('[aria-invalid="true"]') as HTMLElement | null)?.focus());
-      return;
+      if (wizard) {
+        const bad = STEPS.findIndex((st) => st.fields.some((f) => collectErrors()[f as keyof FormState]));
+        if (bad >= 0) setStep(bad);
+      }
+      return focusFirstError();
     }
     submitting.current = true;
     setBusy(true);
     try {
+      setOffline(false);
       if (isEdit && property) {
         const saved = await api.updateProperty(property.id, payload());
+        dirty.current = false;
+        try {
+          localStorage.removeItem(draftKey);
+        } catch {
+          /* ignore */
+        }
         setNotice(dict.form.saved);
         onSaved?.(saved);
       } else {
@@ -227,19 +321,29 @@ export default function ListingForm({ property, onSaved }: { property?: Property
         router.replace(`/listings/edit/?id=${created.id}&new=1`);
       }
     } catch (err) {
-      setFormError(err instanceof ApiError && err.details?.length ? `${errorMessage(err, dict)} (${err.details.join(', ')})` : errorMessage(err, dict));
+      // Lost connection: nothing is lost – the form is stored on the device and sent again when online.
+      if (err instanceof ApiError && err.status === 0) setOffline(true);
+      else setFormError(err instanceof ApiError && err.details?.length ? `${errorMessage(err, dict)} (${err.details.join(', ')})` : errorMessage(err, dict));
     } finally {
       submitting.current = false;
       setBusy(false);
     }
   };
 
+  const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (!offline) return;
+    const retry = () => formRef.current?.requestSubmit();
+    window.addEventListener('online', retry);
+    return () => window.removeEventListener('online', retry);
+  }, [offline]);
+
   const field = (k: keyof FormState) => ({ id: `f-${k}`, 'aria-invalid': errors[k] ? (true as const) : undefined, 'aria-describedby': errors[k] ? `e-${k}` : undefined });
   const err = (k: keyof FormState) => errors[k] && <p id={`e-${k}`} className="field-error">{errors[k]}</p>;
   const opt = <span className="font-normal text-slate-500"> ({dict.common.optional})</span>;
-  const check = (k: 'showExactAddress' | 'showPhone' | 'heatingInServiceCharges', label: string, hint?: string) => (
-    <label className="flex items-start gap-3">
-      <input type="checkbox" className="mt-0.5 h-5 w-5 rounded border-slate-300" checked={form[k]} onChange={set(k)} />
+  const check = (k: 'showExactAddress' | 'showPhone' | 'showWhatsapp' | 'heatingInServiceCharges', label: string, hint?: string, disabled = false) => (
+    <label className={`flex items-start gap-3 ${disabled ? 'opacity-60' : ''}`}>
+      <input type="checkbox" className="mt-0.5 h-5 w-5 rounded border-slate-300 text-brand-600" checked={form[k] && !disabled} onChange={set(k)} disabled={disabled} />
       <span>
         <span className="text-sm font-medium">{label}</span>
         {hint && <span className="hint block">{hint}</span>}
@@ -248,19 +352,35 @@ export default function ListingForm({ property, onSaved }: { property?: Property
   );
 
   return (
-    <form onSubmit={submit} className="space-y-6" noValidate>
+    <form ref={formRef} onSubmit={submit} className="space-y-6" noValidate>
+      {wizard && (
+        <div>
+          <p className="text-sm text-slate-600 dark:text-slate-400" aria-live="polite">
+            {fmt(dict.ux.wizard.stepOf, { n: step + 1, total: STEPS.length })}: <strong className="text-slate-900 dark:text-slate-100">{dict.ux.wizard.steps[STEPS[step].key]}</strong>
+          </p>
+          <ol className="mt-2 grid grid-cols-5 gap-1.5" aria-hidden>
+            {STEPS.map((st, i) => <li key={st.key} className={`h-1.5 rounded-full ${i <= step ? 'bg-brand-600 dark:bg-brand-300' : 'bg-slate-200 dark:bg-slate-800'}`} />)}
+          </ol>
+        </div>
+      )}
       {restored && (
         <Alert kind="info">
-          {dict.listing2.draftRestored}{' '}
-          <button type="button" className="font-semibold underline" onClick={() => { localStorage.removeItem(DRAFT_KEY); setForm(initial(undefined, locale)); setRestored(false); }}>
+          {isEdit ? dict.ux.wizard.unsavedRestored : dict.listing2.draftRestored}{' '}
+          <button type="button" className="font-semibold underline" onClick={() => { localStorage.removeItem(draftKey); setForm(initial(property, locale)); setStep(0); setRestored(false); }}>
             {dict.listing2.discardDraft}
           </button>
+        </Alert>
+      )}
+      {offline && (
+        <Alert kind="info">
+          {dict.ux.wizard.offline}{' '}
+          <button type="submit" className="font-semibold underline">{dict.ux.wizard.retryNow}</button>
         </Alert>
       )}
       {formError && <Alert>{formError}</Alert>}
       {notice && <Alert kind="success">{notice}</Alert>}
 
-      <Section title={dict.form.basics}>
+      <Section title={dict.form.basics} hidden={!shown('basics')}>
         <fieldset>
           <legend className="sr-only">{dict.property.purpose}</legend>
           <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
@@ -275,9 +395,10 @@ export default function ListingForm({ property, onSaved }: { property?: Property
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label className="label" htmlFor="f-countryCode">{dict.listing2.country}</label>
-            <select className="input" id="f-countryCode" value={form.countryCode} onChange={(e) => setCountry(e.target.value as CountryCode)}>
-              {COUNTRIES.map((c) => <option key={c} value={c}>{dict.listing2.countries[c]}</option>)}
+            <select className="input" id="f-countryCode" value={form.countryCode} onChange={(e) => setCountry(e.target.value as CountryCode)} aria-describedby="f-country-hint">
+              {(form.countryCode === 'OTHER' ? COUNTRIES : MARKET_CODES).map((c) => <option key={c} value={c}>{dict.listing2.countries[c]}</option>)}
             </select>
+            <p className="hint" id="f-country-hint">{dict.ux.wizard.countryHint}</p>
           </div>
           <div>
             <label className="label" htmlFor="f-type">{dict.search.type}</label>
@@ -307,7 +428,7 @@ export default function ListingForm({ property, onSaved }: { property?: Property
         </div>
       </Section>
 
-      <Section title={rent ? dict.listing2.totalRent : dict.form.price}>
+      <Section title={rent ? dict.listing2.totalRent : dict.form.price} hidden={!shown('price')}>
         <div className="grid gap-4 sm:grid-cols-[1fr_200px]">
           <div>
             <label className="label" htmlFor="f-price">{rent ? (de ? dict.listing2.baseRent : dict.form.rentHint) : dict.form.price}</label>
@@ -317,7 +438,7 @@ export default function ListingForm({ property, onSaved }: { property?: Property
           <div>
             <label className="label" htmlFor="f-currency">{dict.search.currency}</label>
             <select className="input" {...field('currency')} value={form.currency} onChange={set('currency')}>
-              {CURRENCIES.map((c) => <option key={c} value={c}>{dict.currencies[c]}</option>)}
+              {(form.countryCode === "OTHER" ? CURRENCIES : currenciesFor(form.countryCode)).map((c) => <option key={c} value={c}>{dict.currencies[c]}</option>)}
             </select>
           </div>
         </div>
@@ -358,7 +479,7 @@ export default function ListingForm({ property, onSaved }: { property?: Property
         )}
       </Section>
 
-      <Section title={dict.form.details}>
+      <Section title={dict.form.details} hidden={!shown('details')}>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <div>
             <label className="label" htmlFor="f-area">{dict.property.area} ({dict.property.areaUnit})</label>
@@ -406,7 +527,7 @@ export default function ListingForm({ property, onSaved }: { property?: Property
       </Section>
 
       {de && building && (
-        <Section title={dict.listing2.energyTitle} hint={nonResidential ? dict.listing2.energyHintNonResidential : dict.listing2.energyHint}>
+        <Section title={dict.listing2.energyTitle} hint={nonResidential ? dict.listing2.energyHintNonResidential : dict.listing2.energyHint} hidden={!shown('details')}>
           <div>
             <label className="label" htmlFor="f-energyCertificateType">{dict.listing2.energyType}</label>
             <select className="input" {...field('energyCertificateType')} value={form.energyCertificateType} onChange={set('energyCertificateType')}>
@@ -445,22 +566,25 @@ export default function ListingForm({ property, onSaved }: { property?: Property
         </Section>
       )}
 
-      <Section title={dict.form.location}>
-        <div className="grid gap-4 sm:grid-cols-3">
-          <div>
-            <label className="label" htmlFor="f-postalCode">{dict.listing2.postalCode}{opt}</label>
-            <input className="input" {...field('postalCode')} maxLength={10} value={form.postalCode} onChange={set('postalCode')} dir="ltr" autoComplete="postal-code" />
-            {err('postalCode')}
-          </div>
+      <Section title={dict.form.location} hidden={!shown('location')}>
+        <div className={`grid gap-4 ${de ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
+          {de && (
+            <div>
+              <label className="label" htmlFor="f-postalCode">{dict.listing2.postalCode}</label>
+              <input className="input num" {...field('postalCode')} inputMode="numeric" maxLength={5} value={form.postalCode} onChange={set('postalCode')} dir="ltr" autoComplete="postal-code" />
+              {err('postalCode')}
+            </div>
+          )}
           <div>
             <label className="label" htmlFor="f-city">{dict.search.city}</label>
-            <input className="input" {...field('city')} list="city-list" maxLength={80} value={form.city} onChange={set('city')} dir="auto" />
-            <datalist id="city-list">{CITY_SUGGESTIONS.map((c) => <option key={c} value={c} />)}</datalist>
+            <input className="input" {...field('city')} list="city-list" maxLength={80} value={form.city} onChange={set('city')} dir="auto" autoComplete="off" />
+            <datalist id="city-list">{placeHints.city.map((c) => <option key={c} value={c} />)}</datalist>
             {err('city')}
           </div>
           <div>
             <label className="label" htmlFor="f-district">{dict.listing2.district}{opt}</label>
-            <input className="input" {...field('district')} maxLength={80} value={form.district} onChange={set('district')} dir="auto" />
+            <input className="input" {...field('district')} list="district-list" maxLength={80} value={form.district} onChange={set('district')} dir="auto" autoComplete="off" />
+            <datalist id="district-list">{placeHints.district.map((c) => <option key={c} value={c} />)}</datalist>
           </div>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -479,15 +603,25 @@ export default function ListingForm({ property, onSaved }: { property?: Property
         </div>
       </Section>
 
-      <Section title={dict.listing2.privacyTitle}>
+      <Section title={dict.ux.wizard.contactTitle} hidden={!shown('contact')}>
+        <p className="text-sm text-slate-700 dark:text-slate-300">{dict.ux.wizard.messagesAlways}</p>
+        <div className="rounded-xl border border-slate-200 p-3 text-sm dark:border-slate-800">
+          <p className="num" dir="auto">{user?.publicPhone ? fmt(dict.ux.wizard.phoneOnProfile, { phone: user.publicPhone }) : dict.ux.wizard.noPhone}</p>
+          <p className="hint">{dict.ux.wizard.phoneHint}</p>
+          <Link href="/account/" className="link mt-1 inline-block text-sm">{dict.ux.wizard.editPhone}</Link>
+        </div>
+        {check('showPhone', dict.listing2.showPhone, dict.listing2.showPhoneHint, !user?.publicPhone)}
+        {check('showWhatsapp', dict.ux.wizard.whatsapp, dict.ux.wizard.whatsappHint, !user?.publicPhone || !form.showPhone)}
         {check('showExactAddress', dict.listing2.showExactAddress, dict.listing2.showExactAddressHint)}
-        {check('showPhone', dict.listing2.showPhone, dict.listing2.showPhoneHint)}
       </Section>
 
-      <div className="sticky bottom-[calc(64px+env(safe-area-inset-bottom))] z-20 -mx-4 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur dark:border-slate-800 dark:bg-slate-950/95 sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0">
-        <button type="submit" className="btn-primary w-full sm:w-auto sm:px-8" disabled={busy} aria-busy={busy}>
+      <div className="sticky bottom-[calc(var(--bottom-nav-h)+env(safe-area-inset-bottom))] z-20 -mx-4 flex gap-2 border-t border-slate-200 bg-slate-50/95 px-4 py-3 backdrop-blur-sm dark:border-slate-800 dark:bg-slate-950/95 sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0">
+        {wizard && step > 0 && (
+          <button type="button" className="btn-secondary" onClick={goBack}>{dict.ux.wizard.back}</button>
+        )}
+        <button type="submit" className="btn-primary flex-1 sm:flex-none sm:px-8" disabled={busy} aria-busy={busy}>
           {busy && <Spinner className="h-4 w-4 text-white" />}
-          {busy ? dict.form.saving : isEdit ? dict.form.saveChanges : dict.listing2.saveDraft}
+          {busy ? dict.form.saving : isEdit ? dict.form.saveChanges : step < STEPS.length - 1 ? dict.ux.wizard.next : dict.ux.wizard.saveAndPhotos}
         </button>
       </div>
     </form>

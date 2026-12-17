@@ -3,6 +3,33 @@ export type Plural = Partial<Record<Intl.LDMLPluralRule, string>> & { other: str
 
 /** Strings for the market-aware search journey (design batch 1). */
 const ux = {
+  wizard: {
+    stepOf: 'Step {n} of {total}',
+    steps: { basics: 'What and where', location: 'Address', price: 'Price', details: 'Details', contact: 'Contact and privacy' },
+    next: 'Next',
+    back: 'Back',
+    saveAndPhotos: 'Save draft and add photos',
+    countryHint: 'The country where the property is. Your phone number and where you live do not matter.',
+    postalRequired: 'German postcodes have 5 digits.',
+    savedLocal: 'Saved on this device.',
+    offline: 'No connection. Your entries are saved on this device; we try again as soon as you are online.',
+    retryNow: 'Try again now',
+    contactTitle: 'How people can reach you',
+    messagesAlways: 'Interested people can always write to you through Makaan24 messages – without seeing your email or phone number.',
+    phoneOnProfile: 'Public phone in your profile: {phone}',
+    noPhone: 'No public phone in your profile yet.',
+    editPhone: 'Change in account',
+    phoneHint: 'International format with country code, e.g. +49 … or +963 … – independent of where the property is.',
+    whatsapp: 'Also offer contact via WhatsApp',
+    whatsappHint: 'Only if you agree. WhatsApp is a service of Meta; messages there are not covered by Makaan24.',
+    photosStep: 'Photos',
+    photosHint: 'Photos are made smaller on your phone before upload. If one fails, only that photo is sent again.',
+    moveEarlier: 'Move photo earlier',
+    moveLater: 'Move photo later',
+    preview: 'Preview',
+    previewHint: 'See the listing as others will see it before you publish.',
+    unsavedRestored: 'Unsaved changes from this device were restored.',
+  },
   market: {
     label: 'Property market',
     all: 'All countries',

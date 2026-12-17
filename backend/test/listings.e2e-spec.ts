@@ -40,6 +40,22 @@ describe('Listings, privacy & images (e2e)', () => {
     expect(upd.body.energy).toMatchObject({ value: 95, valueElectricity: 41.5, certificateType: 'DEMAND' });
   });
 
+  it('international phone independent of the property country; WhatsApp only with consent', async () => {
+    const u = await verifiedUser(ctx, 'phoneintl');
+    await ctx.http().patch('/api/account').set(bearer(u.token)).send({ publicPhone: '0170 1234567' }).expect(400);
+    await ctx.http().patch('/api/account').set(bearer(u.token)).send({ publicPhone: '+963 944 123456' }).expect(200);
+    // A Syrian number on a listing in Germany is fine.
+    const p = await publishedListing(ctx, u.token, { showPhone: true });
+    const pub = await ctx.http().get(`/api/properties/${p.id}`).expect(200);
+    expect(pub.body.advertiser.phone).toBe('+963 944 123456');
+    expect(pub.body.advertiser.whatsapp).toBe(false);
+    await ctx.http().patch(`/api/properties/${p.id}`).set(bearer(u.token)).send({ showWhatsapp: true }).expect(200);
+    expect((await ctx.http().get(`/api/properties/${p.id}`).expect(200)).body.advertiser.whatsapp).toBe(true);
+    await ctx.http().patch(`/api/properties/${p.id}`).set(bearer(u.token)).send({ showPhone: false }).expect(200);
+    const hidden = (await ctx.http().get(`/api/properties/${p.id}`).expect(200)).body.advertiser;
+    expect(hidden).toMatchObject({ phone: null, whatsapp: false });
+  });
+
   it('public responses never expose email, private phone or exact address', async () => {
     const p = await publishedListing(ctx, owner.token);
     expect(p.status).toBe('PUBLISHED');

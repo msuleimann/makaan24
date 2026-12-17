@@ -58,7 +58,7 @@ const extraDe: ExtraDictionary = {
     profile: 'Profil',
     privatePhone: 'Private Telefonnummer (wird nie angezeigt)',
     publicPhone: 'Öffentliche Telefonnummer für Inserate (optional)',
-    publicPhoneHint: 'Wird nur bei Inseraten angezeigt, bei denen Sie „Telefonnummer anzeigen“ einschalten.',
+    publicPhoneHint: 'Wird nur bei Inseraten angezeigt, bei denen Sie „Telefonnummer anzeigen“ einschalten. Internationales Format mit Ländervorwahl, z. B. +49 170 1234567 oder +963 9…',
     changePassword: 'Passwort ändern',
     currentPassword: 'Aktuelles Passwort',
     newPassword: 'Neues Passwort',

@@ -59,11 +59,11 @@ function ContactBox({ property }: { property: Property }) {
         </Link>
       )}
       {phone && (
-        <div className="grid grid-cols-2 gap-2">
+        <div className={`grid gap-2 ${property.advertiser.whatsapp ? 'grid-cols-2' : 'grid-cols-1'}`}>
           <a href={`tel:${phone}`} className="btn-secondary"><FiPhone className="h-4 w-4" aria-hidden /> {dict.property.call}</a>
-          <a href={`https://wa.me/${phone.replace('+', '')}`} target="_blank" rel="noopener noreferrer" className="btn-secondary">
+          {property.advertiser.whatsapp && <a href={`https://wa.me/${phone.replace('+', '')}`} target="_blank" rel="noopener noreferrer" className="btn-secondary">
             <FaWhatsapp className="h-4 w-4" aria-hidden /> {dict.property.whatsapp}
-          </a>
+          </a>}
         </div>
       )}
     </div>
@@ -167,7 +167,7 @@ export default function PropertyView({ initial }: { initial: Property }) {
           <span>
             <strong>{dict.statuses[property.status]}</strong>: {fmt(dict.listing2.statusHelp[property.status] ?? '', { reason: property.statusReason ?? '' })}
           </span>
-          <Link href={`/listings/edit/?id=${property.id}`} className="btn-primary !min-h-[40px] !py-1.5"><FiEdit2 className="h-4 w-4" aria-hidden /> {dict.listing2.editListing}</Link>
+          {property.canEdit && <Link href={`/listings/edit/?id=${property.id}`} className="btn-primary !min-h-[40px] !py-1.5"><FiEdit2 className="h-4 w-4" aria-hidden /> {dict.listing2.editListing}</Link>}
         </div>
       )}
       {property.isDemo && <p className="mb-4 rounded-xl bg-warning-50 px-4 py-3 text-sm text-warning-600 dark:bg-slate-900 dark:text-warning-300">{t.demoNotice}</p>}

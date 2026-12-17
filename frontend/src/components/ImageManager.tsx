@@ -1,7 +1,7 @@
 'use client';
 
 import { ChangeEvent, useRef, useState } from 'react';
-import { FiImage, FiRefreshCw, FiStar, FiTrash2, FiUpload } from 'react-icons/fi';
+import { FiChevronLeft, FiChevronRight, FiImage, FiRefreshCw, FiStar, FiTrash2, FiUpload } from 'react-icons/fi';
 import { useI18n } from '@/i18n';
 import { api, ApiError } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
@@ -11,13 +11,19 @@ import { Alert, Spinner } from './States';
 
 const ACCEPT = 'image/jpeg,image/png,image/webp,image/heic,image/heif';
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const move = (ids: string[], from: number, to: number) => {
+  const next = [...ids];
+  const [x] = next.splice(from, 1);
+  next.splice(to, 0, x);
+  return next;
+};
 
 /**
  * Photo manager for a saved listing. Uploads one photo at a time with up to 3 attempts
  * (exponential backoff) so weak mobile connections do not lose the whole batch.
  */
 export default function ImageManager({ propertyId, images, onChange }: { propertyId: string; images: PropertyImage[]; onChange: (imgs: PropertyImage[]) => void }) {
-  const { dict, fmt } = useI18n();
+  const { dict, fmt, dir } = useI18n();
   const input = useRef<HTMLInputElement>(null);
   const [queue, setQueue] = useState<{ name: string; state: 'waiting' | 'uploading' | 'failed'; file: File }[]>([]);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -39,7 +45,8 @@ export default function ImageManager({ propertyId, images, onChange }: { propert
   };
 
   const run = async (files: File[]) => {
-    setQueue(files.map((file) => ({ name: file.name, state: 'waiting', file })));
+    // Keep entries of other files (e.g. earlier failures); only the given files are (re)queued.
+    setQueue((q) => [...q.filter((x) => !files.includes(x.file)), ...files.map((file) => ({ name: file.name, state: 'waiting' as const, file }))]);
     let latest = images;
     for (const file of files) {
       setQueue((q) => q.map((x) => (x.file === file ? { ...x, state: 'uploading' } : x)));
@@ -89,14 +96,24 @@ export default function ImageManager({ propertyId, images, onChange }: { propert
           <li key={img.id} className="relative aspect-[4/3] overflow-hidden rounded-xl bg-slate-100 dark:bg-slate-800">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={img.url} alt={fmt(dict.property.photoOf, { index: i + 1, total: images.length })} className="h-full w-full object-cover" />
-            {i === 0 && <span className="absolute start-2 top-2 rounded-full bg-brand-700 px-2 py-0.5 text-xs font-semibold text-white">{dict.form.cover}</span>}
-            <div className="absolute inset-x-0 bottom-0 flex justify-end gap-1 bg-gradient-to-t from-black/60 to-transparent p-2">
+            {i === 0 && <span className="absolute start-2 top-2 rounded-md bg-brand-600 px-2 py-0.5 text-xs font-medium text-white">{dict.form.cover}</span>}
+            <div className="absolute inset-x-0 bottom-0 flex justify-end gap-1 bg-slate-950/40 p-1.5">
               {i !== 0 && (
-                <button type="button" onClick={() => act(img.id, () => api.reorderImages(propertyId, [img.id, ...images.map((x) => x.id).filter((x) => x !== img.id)]))} disabled={!!busyId} className="rounded-lg bg-white/90 p-2 text-slate-800" aria-label={dict.form.makeCover}>
+                <button type="button" onClick={() => act(img.id, () => api.reorderImages(propertyId, [img.id, ...images.map((x) => x.id).filter((x) => x !== img.id)]))} disabled={!!busyId} className="grid h-10 w-10 place-items-center rounded-lg bg-white/95 text-slate-800" aria-label={dict.form.makeCover}>
                   <FiStar className="h-4 w-4" aria-hidden />
                 </button>
               )}
-              <button type="button" onClick={() => act(img.id, () => api.deleteImage(propertyId, img.id))} disabled={!!busyId} className="rounded-lg bg-white/90 p-2 text-danger-600" aria-label={dict.form.removePhoto}>
+              {i > 0 && (
+                <button type="button" onClick={() => act(img.id, () => api.reorderImages(propertyId, move(images.map((x) => x.id), i, i - 1)))} disabled={!!busyId} className="grid h-10 w-10 place-items-center rounded-lg bg-white/95 text-slate-800" aria-label={dict.ux.wizard.moveEarlier}>
+                  {dir === 'rtl' ? <FiChevronRight className="h-4 w-4" aria-hidden /> : <FiChevronLeft className="h-4 w-4" aria-hidden />}
+                </button>
+              )}
+              {i < images.length - 1 && (
+                <button type="button" onClick={() => act(img.id, () => api.reorderImages(propertyId, move(images.map((x) => x.id), i, i + 1)))} disabled={!!busyId} className="grid h-10 w-10 place-items-center rounded-lg bg-white/95 text-slate-800" aria-label={dict.ux.wizard.moveLater}>
+                  {dir === 'rtl' ? <FiChevronLeft className="h-4 w-4" aria-hidden /> : <FiChevronRight className="h-4 w-4" aria-hidden />}
+                </button>
+              )}
+              <button type="button" onClick={() => act(img.id, () => api.deleteImage(propertyId, img.id))} disabled={!!busyId} className="grid h-10 w-10 place-items-center rounded-lg bg-white/95 text-danger-600" aria-label={dict.form.removePhoto}>
                 {busyId === img.id ? <Spinner className="h-4 w-4" /> : <FiTrash2 className="h-4 w-4" aria-hidden />}
               </button>
             </div>

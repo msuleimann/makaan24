@@ -56,7 +56,7 @@ const extraEn = {
     profile: 'Profile',
     privatePhone: 'Private phone (never shown)',
     publicPhone: 'Public phone for listings (optional)',
-    publicPhoneHint: 'Only shown on listings where you switch on “show phone number”.',
+    publicPhoneHint: 'Shown only on listings where you switch on “show phone number”. International format with country code, e.g. +49 170 1234567 or +963 9…',
     changePassword: 'Change password',
     currentPassword: 'Current password',
     newPassword: 'New password',

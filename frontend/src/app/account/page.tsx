@@ -1,5 +1,7 @@
 'use client';
 
+import { toLatinDigits } from '@/lib/numbers';
+
 import Link from 'next/link';
 import { FormEvent, useState } from 'react';
 import { FiBell, FiBookmark, FiBriefcase, FiChevronRight, FiFlag, FiHeart, FiList, FiLogOut, FiMessageSquare, FiShield } from 'react-icons/fi';
@@ -28,7 +30,7 @@ function Account() {
     setBusy(true);
     setMsg(null);
     try {
-      setUser(await api.updateAccount({ name: form.name.trim(), phone: form.phone.trim(), publicPhone: form.publicPhone.trim(), locale }));
+      setUser(await api.updateAccount({ name: form.name.trim(), phone: toLatinDigits(form.phone.trim()), publicPhone: toLatinDigits(form.publicPhone.trim()), locale }));
       setMsg({ kind: 'success', text: dict.account.saved });
     } catch (err) {
       setMsg({ kind: 'error', text: errorMessage(err, dict) });

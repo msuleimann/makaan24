@@ -126,7 +126,8 @@ export class UpdateProfileDto {
   @ApiPropertyOptional({ description: 'Phone number you want to publish on listings (opt-in)' })
   @Transform(trim)
   @IsOptional()
-  @Matches(/^$|^\+?[0-9 ()-]{6,20}$/, { message: 'publicPhone must be a valid phone number' })
+  // Shown to other people and used for tel:/WhatsApp links, so it must be international (+49…, +963…, 0049…).
+  @Matches(/^$|^(\+|00)[1-9][0-9 ()-]{6,18}$/, { message: 'publicPhone must be in international format, e.g. +49 170 1234567 or +963 9…' })
   publicPhone?: string;
 
   @ApiPropertyOptional({ enum: ['ar', 'de', 'en'] })

@@ -22,3 +22,8 @@ export function normalizeNumberInput(input: string): string {
   const n = parseLocalNumber(input);
   return Number.isNaN(n) ? input : String(n);
 }
+
+/** Converts Arabic-Indic and Persian digits to 0-9 (for phone numbers typed on an Arabic keyboard). */
+export function toLatinDigits(input: string): string {
+  return input.replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660)).replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06f0));
+}

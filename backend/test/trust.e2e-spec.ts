@@ -112,6 +112,7 @@ describe('Reports, appeals, messages, favorites, payments (e2e)', () => {
     // Staff can look at the listing (incl. private fields) …
     const view = await ctx.http().get(`/api/properties/${p.id}`).set(bearer(admin.token)).expect(200);
     expect(view.body.canManage).toBe(true);
+    expect(view.body.canEdit).toBe(false);
     // … but owner endpoints refuse changes by staff: no silent edits without reason and audit trail.
     await ctx.http().patch(`/api/properties/${p.id}`).set(bearer(admin.token)).send({ title: 'Von Admin geändert ohne Begründung' }).expect(403);
     await ctx.http().post(`/api/properties/${p.id}/status`).set(bearer(mod.token)).send({ action: 'pause' }).expect(403);
