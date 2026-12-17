@@ -61,8 +61,23 @@ export interface Advertiser {
   };
 }
 
+export type Names = { ar: string; de: string; en: string };
+export interface PlaceSuggestion {
+  key: string;
+  kind: 'region' | 'city' | 'district';
+  countryCode: 'SY' | 'DE';
+  name: string;
+  context: string;
+  listings: number;
+}
+
 export interface Property {
   id: string;
+  place?: { regionKey: string | null; cityKey: string | null; districtKey: string | null };
+  /** District and city in all three languages when the place is known. */
+  placeNames?: Names | null;
+  pricePerSqm?: number | null;
+  isDemo?: boolean;
   title: string;
   description: string;
   purpose: Purpose;
@@ -152,6 +167,9 @@ export interface PropertyInput {
 
 export interface SearchParams {
   q?: string;
+  place?: string;
+  minArea?: number;
+  maxArea?: number;
   purpose?: Purpose;
   type?: PropertyType;
   city?: string;

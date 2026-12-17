@@ -24,6 +24,7 @@ export interface AppEnv {
   MAX_FILE_SIZE: number;
   MAX_IMAGES_PER_PROPERTY: number;
   STORAGE_QUOTA_MB: number;
+  RATE_LIMIT_PER_MINUTE: number;
   MAX_NEW_LISTINGS_PER_DAY: number;
   LISTING_TTL_DAYS: number;
   /** all = every listing is reviewed before publishing; flagged = only listings with risk flags. */
@@ -110,6 +111,7 @@ export function validateEnv(raw: Record<string, unknown>): AppEnv {
     MAX_FILE_SIZE: num('MAX_FILE_SIZE', 8 * 1024 * 1024),
     MAX_IMAGES_PER_PROPERTY: num('MAX_IMAGES_PER_PROPERTY', 15),
     STORAGE_QUOTA_MB: num('STORAGE_QUOTA_MB', 300),
+    RATE_LIMIT_PER_MINUTE: num('RATE_LIMIT_PER_MINUTE', 300),
     MAX_NEW_LISTINGS_PER_DAY: num('MAX_NEW_LISTINGS_PER_DAY', 10),
     LISTING_TTL_DAYS: num('LISTING_TTL_DAYS', 60),
     LISTING_REVIEW: review,

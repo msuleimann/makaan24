@@ -7,14 +7,17 @@ import type { PropertyImage } from '@/lib/types';
 
 
 /** Swipeable photo gallery (CSS scroll-snap, works with touch and RTL). */
-export default function Gallery({ images, title }: { images: PropertyImage[]; title: string }) {
+export default function Gallery({ images: all, title, illustration = false }: { images: PropertyImage[]; title: string; illustration?: boolean }) {
   const { dict, fmt, dir } = useI18n();
+  // Photos whose file cannot be loaded are left out instead of showing a broken image.
+  const [broken, setBroken] = useState<Set<string>>(new Set());
+  const images = all.filter((i) => !broken.has(i.id));
   const track = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(0);
 
   if (!images.length) {
     return (
-      <div className="grid aspect-[16/10] place-items-center rounded-2xl bg-slate-200 text-slate-500 dark:bg-slate-800">
+      <div className="arch-soft grid aspect-[16/10] place-items-center rounded-b-2xl bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400">
         {dict.property.noPhotos}
       </div>
     );
@@ -39,32 +42,38 @@ export default function Gallery({ images, title }: { images: PropertyImage[]; ti
 
   return (
     <div>
-      <div className="relative overflow-hidden rounded-2xl bg-slate-900">
-        <div ref={track} onScroll={onScroll} className="flex aspect-[16/10] snap-x snap-mandatory overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="arch-soft relative overflow-hidden rounded-b-2xl bg-slate-200 dark:bg-slate-800">
+        <div ref={track} onScroll={onScroll} tabIndex={0} role="region" aria-label={fmt(dict.ux.detail.photos, { count: images.length })} className="flex aspect-[16/10] snap-x snap-mandatory overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {images.map((img, i) => (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               key={img.id}
               src={img.url}
               alt={`${title} — ${fmt(dict.property.photoOf, { index: i + 1, total: images.length })}`}
-              className="h-full w-full shrink-0 snap-start object-contain"
+              className="h-full w-full shrink-0 snap-start object-cover"
+              width={img.width ?? 1200}
+              height={img.height ?? 800}
+              decoding="async"
+              fetchPriority={i === 0 ? 'high' : 'auto'}
               loading={i === 0 ? 'eager' : 'lazy'}
+              onError={() => setBroken((b) => new Set(b).add(img.id))}
             />
           ))}
         </div>
         {images.length > 1 && (
           <>
-            <button type="button" onClick={() => go(index - 1)} className="absolute start-3 top-1/2 hidden -translate-y-1/2 rounded-full bg-white/90 p-2 shadow sm:block" aria-label={dict.search.previous}>
+            <button type="button" onClick={() => go(index - 1)} className="absolute start-3 top-1/2 hidden h-11 w-11 -translate-y-1/2 place-items-center rounded-full bg-white/95 sm:grid" aria-label={dict.search.previous}>
               <Prev className="h-5 w-5 text-slate-900" />
             </button>
-            <button type="button" onClick={() => go(index + 1)} className="absolute end-3 top-1/2 hidden -translate-y-1/2 rounded-full bg-white/90 p-2 shadow sm:block" aria-label={dict.search.next}>
+            <button type="button" onClick={() => go(index + 1)} className="absolute end-3 top-1/2 hidden h-11 w-11 -translate-y-1/2 place-items-center rounded-full bg-white/95 sm:grid" aria-label={dict.search.next}>
               <Next className="h-5 w-5 text-slate-900" />
             </button>
-            <span dir="ltr" className="absolute bottom-3 end-3 rounded-full bg-black/60 px-2.5 py-1 text-xs font-medium text-white">
+            <span dir="ltr" className="num absolute bottom-3 end-3 rounded-md bg-slate-950/70 px-2 py-1 text-xs font-medium text-white">
               {index + 1} / {images.length}
             </span>
           </>
         )}
+        {illustration && <span className="absolute bottom-3 start-3 rounded-md bg-white/90 px-2 py-1 text-xs font-medium text-slate-900">{dict.ux.results.illustration}</span>}
       </div>
       {images.length > 1 && (
         <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
@@ -73,7 +82,7 @@ export default function Gallery({ images, title }: { images: PropertyImage[]; ti
               key={img.id}
               type="button"
               onClick={() => go(i)}
-              className={`h-16 w-20 shrink-0 overflow-hidden rounded-lg border-2 ${i === index ? 'border-brand-600' : 'border-transparent opacity-70'}`}
+              className={`h-16 w-20 shrink-0 overflow-hidden rounded-lg border-2 ${i === index ? 'border-brand-600 dark:border-brand-300' : 'border-transparent opacity-75'}`}
               aria-label={fmt(dict.property.photoOf, { index: i + 1, total: images.length })}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}

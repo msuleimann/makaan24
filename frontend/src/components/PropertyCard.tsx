@@ -1,71 +1,93 @@
 'use client';
 
 import Link from 'next/link';
-import { FiMapPin } from 'react-icons/fi';
+import { useState } from 'react';
 import { useI18n } from '@/i18n';
 import { formatNumber, formatPrice } from '@/lib/format';
+import { shortLocation } from '@/lib/listing-text';
 import { listingHref } from '@/lib/platform';
+import { plural } from '@/lib/plural';
 import type { Property } from '@/lib/types';
-import { AreaIcon, BathIcon, BedIcon } from './Icons';
+import SaveButton from './SaveButton';
 
-export default function PropertyCard({ property }: { property: Property }) {
-  const { dict, fmt } = useI18n();
-  const locale = dict.meta.locale;
-  const cover = property.images[0]?.url;
-  const place = [property.district, property.postalCode ? `${property.postalCode} ${property.city}` : property.city].filter(Boolean).join(', ');
-  const shownPrice = property.purpose === 'RENT' && property.totalRent ? property.totalRent : property.price;
+/**
+ * Result card: large photo, price first, short location, one line of key facts.
+ * The whole card is one link (stretched); the save button sits above it as its own control.
+ */
+export default function PropertyCard({ property: p, priority = false }: { property: Property; priority?: boolean }) {
+  const { dict, fmt, locale } = useI18n();
+  const nf = dict.meta.locale;
+  const [broken, setBroken] = useState(false);
+  const cover = broken ? undefined : p.images[0];
+  const rent = p.purpose === 'RENT';
+  const facts = [
+    p.rooms ? plural(nf, p.rooms, dict.ux.card.rooms, (n) => formatNumber(n, nf)) : null,
+    p.area ? fmt(dict.ux.card.area, { n: formatNumber(p.area, nf) }) : null,
+    dict.types[p.type],
+  ].filter(Boolean) as string[];
 
   return (
-    <Link href={listingHref(property.id)} className="card group flex flex-col overflow-hidden transition hover:-translate-y-0.5 hover:shadow-lg">
-      <div className="relative aspect-[4/3] overflow-hidden bg-slate-100 dark:bg-slate-800">
+    <article className="group relative flex flex-col">
+      <div className="arch-soft relative aspect-[4/3] overflow-hidden rounded-b-xl bg-slate-200 dark:bg-slate-800">
         {cover ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={cover} alt="" loading="lazy" className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" />
+          <img
+            src={cover.url}
+            alt=""
+            width={cover.width ?? 1200}
+            height={cover.height ?? 800}
+            loading={priority ? 'eager' : 'lazy'}
+            decoding="async"
+            fetchPriority={priority ? 'high' : 'auto'}
+            onError={() => setBroken(true)}
+            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02] motion-reduce:transition-none"
+          />
         ) : (
-          <div className="grid h-full place-items-center text-slate-400" aria-hidden>
-            <svg viewBox="0 0 24 24" className="h-12 w-12" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M3 10.5 12 3l9 7.5M5 9.5V21h14V9.5" /></svg>
+          <div className="grid h-full place-items-center text-sm text-slate-600 dark:text-slate-400">{dict.ux.card.noPhoto}</div>
+        )}
+        <div className="absolute inset-x-3 top-3 flex items-start justify-between gap-2">
+          <div className="flex flex-wrap gap-1.5">
+            {p.featured && <span className="rounded-md bg-slate-900/85 px-2 py-1 text-xs font-medium text-white">{dict.ux.results.sponsored}</span>}
+            {p.isDemo && <span className="rounded-md bg-white/90 px-2 py-1 text-xs font-medium text-slate-900">{dict.ux.results.demo}</span>}
           </div>
-        )}
-        <span className={`absolute start-3 top-3 rounded-full px-2.5 py-1 text-xs font-semibold text-white shadow ${property.purpose === 'RENT' ? 'bg-emerald-700' : 'bg-brand-700'}`}>
-          {dict.purposes[property.purpose]}
-        </span>
-        {property.featured && (
-          <span className="absolute end-3 top-3 rounded-full bg-amber-400 px-2.5 py-1 text-xs font-bold text-amber-950" title={dict.listing2.featuredHint}>
-            {dict.listing2.featured}
-          </span>
-        )}
-      </div>
-      <div className="flex flex-1 flex-col gap-2 p-4">
-        <p className="text-lg font-bold text-slate-900 dark:text-white">
-          {formatPrice(shownPrice, property.currency, locale)}
-          {property.purpose === 'RENT' && <span className="ms-1 text-sm font-medium text-slate-600 dark:text-slate-400">{property.totalRent ? `${dict.listing2.totalRent} ` : ''}{dict.property.perMonth}</span>}
-        </p>
-        <h3 className="line-clamp-2 font-semibold leading-snug text-slate-800 dark:text-slate-100" dir="auto">{property.title}</h3>
-        <p className="flex items-center gap-1 text-sm text-slate-600 dark:text-slate-400">
-          <FiMapPin className="h-4 w-4 shrink-0" aria-hidden />
-          <span className="truncate" dir="auto">{place}</span>
-        </p>
-        <div className="mt-auto flex flex-wrap gap-2 pt-2">
-          <span className="chip">{dict.types[property.type]}</span>
-          {property.rooms ? <span className="chip">{fmt('{n} {u}', { n: formatNumber(property.rooms, locale), u: dict.listing2.rooms })}</span> : property.bedrooms > 0 && (
-            <span className="chip"><BedIcon /> <span className="sr-only">{dict.property.bedrooms}</span>{property.bedrooms}</span>
-          )}
-          {property.bathrooms > 0 && <span className="chip"><BathIcon /> <span className="sr-only">{dict.property.bathrooms}</span>{property.bathrooms}</span>}
-          <span className="chip"><AreaIcon /> {fmt('{n} {u}', { n: formatNumber(property.area, locale), u: dict.property.areaUnit })}</span>
+          <div className="relative z-10">
+            <SaveButton id={p.id} title={p.title} />
+          </div>
         </div>
       </div>
-    </Link>
+      <div className="flex flex-1 flex-col gap-1 pt-3">
+        <p className="num text-xl font-semibold text-slate-900 dark:text-slate-50">
+          {formatPrice(p.price, p.currency, nf)}
+          {rent && <span className="ms-1.5 text-sm font-normal text-slate-600 dark:text-slate-400">{dict.ux.card.perMonth}</span>}
+        </p>
+        {rent && p.totalRent && p.totalRent !== p.price && (
+          <p className="num -mt-0.5 text-sm text-slate-600 dark:text-slate-400">{fmt(dict.ux.card.totalRent, { amount: formatPrice(p.totalRent, p.currency, nf) })}</p>
+        )}
+        <h3 className="line-clamp-1 text-base font-medium text-slate-900 dark:text-slate-100" dir="auto">
+          <Link href={listingHref(p.id)} className="after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-brand-500">
+            {p.title}
+          </Link>
+        </h3>
+        <p className="truncate text-sm text-slate-600 dark:text-slate-400">{shortLocation(p, locale)}</p>
+        <p className="num flex flex-wrap gap-x-3 text-sm text-slate-700 dark:text-slate-300">
+          {facts.map((f) => (
+            <span key={f}>{f}</span>
+          ))}
+        </p>
+        <span className="sr-only">{dict.purposes[p.purpose]}</span>
+      </div>
+    </article>
   );
 }
 
 export function PropertyCardSkeleton() {
   return (
-    <div className="card overflow-hidden" aria-hidden>
-      <div className="aspect-[4/3] animate-pulse bg-slate-200 dark:bg-slate-800" />
-      <div className="space-y-3 p-4">
-        <div className="h-5 w-1/2 animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
+    <div aria-hidden>
+      <div className="arch-soft aspect-[4/3] animate-pulse rounded-b-xl bg-slate-200 dark:bg-slate-800" />
+      <div className="space-y-2 pt-3">
+        <div className="h-6 w-2/5 animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
         <div className="h-4 w-4/5 animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
-        <div className="h-4 w-2/3 animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
+        <div className="h-4 w-1/2 animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
       </div>
     </div>
   );

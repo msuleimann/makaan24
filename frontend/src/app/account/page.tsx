@@ -100,7 +100,7 @@ function Account() {
         </div>
       </section>
 
-      <button type="button" className="btn-secondary w-full text-red-700 dark:text-red-400" onClick={() => logout()}>
+      <button type="button" className="btn-secondary w-full text-danger-600 dark:text-danger-300" onClick={() => logout()}>
         <FiLogOut className="h-4 w-4" aria-hidden />{dict.nav.logout}
       </button>
     </div>

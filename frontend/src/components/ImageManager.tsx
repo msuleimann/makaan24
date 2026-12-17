@@ -96,7 +96,7 @@ export default function ImageManager({ propertyId, images, onChange }: { propert
                   <FiStar className="h-4 w-4" aria-hidden />
                 </button>
               )}
-              <button type="button" onClick={() => act(img.id, () => api.deleteImage(propertyId, img.id))} disabled={!!busyId} className="rounded-lg bg-white/90 p-2 text-red-700" aria-label={dict.form.removePhoto}>
+              <button type="button" onClick={() => act(img.id, () => api.deleteImage(propertyId, img.id))} disabled={!!busyId} className="rounded-lg bg-white/90 p-2 text-danger-600" aria-label={dict.form.removePhoto}>
                 {busyId === img.id ? <Spinner className="h-4 w-4" /> : <FiTrash2 className="h-4 w-4" aria-hidden />}
               </button>
             </div>
@@ -106,7 +106,7 @@ export default function ImageManager({ propertyId, images, onChange }: { propert
           <li key={q.name + q.state} className="flex aspect-[4/3] flex-col items-center justify-center gap-2 rounded-xl border border-slate-200 p-2 text-center text-xs dark:border-slate-700">
             {q.state === 'failed' ? (
               <>
-                <span className="text-red-700 dark:text-red-400">{fmt(dict.listing2.uploadFailed, { name: q.name })}</span>
+                <span className="text-danger-600 dark:text-danger-300">{fmt(dict.listing2.uploadFailed, { name: q.name })}</span>
                 <button type="button" className="btn-secondary !min-h-[32px] !px-2 !py-1 text-xs" onClick={() => run([q.file])}>
                   <FiRefreshCw className="h-3 w-3" aria-hidden /> {dict.listing2.uploadRetry}
                 </button>
@@ -121,7 +121,7 @@ export default function ImageManager({ propertyId, images, onChange }: { propert
         ))}
         {images.length + queue.length < MAX_IMAGES && (
           <li>
-            <button type="button" onClick={() => input.current?.click()} disabled={uploading} className="flex aspect-[4/3] w-full flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-300 text-sm font-medium text-slate-600 transition hover:border-brand-400 hover:text-brand-700 dark:border-slate-700 dark:text-slate-400">
+            <button type="button" onClick={() => input.current?.click()} disabled={uploading} className="flex aspect-[4/3] w-full flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-300 text-sm font-medium text-slate-600 transition hover:border-brand-400 hover:text-brand-700 dark:border-slate-700 dark:hover:text-brand-300 dark:text-slate-400">
               {images.length ? <FiUpload className="h-6 w-6" aria-hidden /> : <FiImage className="h-6 w-6" aria-hidden />}
               <span className="px-2 text-center">{dict.form.addPhotos}</span>
             </button>

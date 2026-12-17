@@ -26,7 +26,7 @@ export default function ImpressumPage() {
     <article className="container-page max-w-3xl py-10">
       <h1 className="text-3xl font-bold">{t.title}</h1>
       <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">{t.law}</p>
-      {!config?.operatorComplete && <p className="mt-6 rounded-xl border border-red-300 bg-red-50 p-4 text-sm text-red-900 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200" role="alert">{t.missing}</p>}
+      {!config?.operatorComplete && <p className="mt-6 rounded-xl border border-danger-300 bg-danger-50 p-4 text-sm text-danger-600 dark:border-slate-700 dark:bg-slate-900 dark:text-danger-300" role="alert">{t.missing}</p>}
       <dl className="mt-8 space-y-4" dir="ltr">
         {o.name && <div><dd className="text-lg font-semibold">{o.name}</dd>{o.address && <dd className="whitespace-pre-line">{o.address}</dd>}</div>}
         {o.representative && <div><dt className="text-sm text-slate-600 dark:text-slate-400">{t.rep}</dt><dd>{o.representative}</dd></div>}

@@ -1,8 +1,10 @@
 'use client';
 
 import { ReactNode, useEffect } from 'react';
-import { I18nProvider } from '@/i18n';
+import { I18nProvider, type Locale } from '@/i18n';
 import { AuthProvider } from '@/lib/auth';
+import { FavoritesProvider } from '@/lib/favorites';
+import { MarketProvider } from '@/lib/market';
 import { ThemeProvider } from '@/lib/theme';
 import Banners from './Banners';
 import BottomNav from './BottomNav';
@@ -23,12 +25,14 @@ function useNativeAndPwa() {
   }, []);
 }
 
-export default function AppShell({ children }: { children: ReactNode }) {
+export default function AppShell({ children, initialLocale }: { children: ReactNode; initialLocale?: Locale }) {
   useNativeAndPwa();
   return (
     <ThemeProvider>
-      <I18nProvider>
+      <I18nProvider initialLocale={initialLocale}>
         <AuthProvider>
+          <MarketProvider>
+          <FavoritesProvider>
           <div className="flex min-h-screen flex-col">
             <Header />
             <Banners />
@@ -38,6 +42,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
             <Footer />
             <BottomNav />
           </div>
+          </FavoritesProvider>
+          </MarketProvider>
         </AuthProvider>
       </I18nProvider>
     </ThemeProvider>

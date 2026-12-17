@@ -75,6 +75,8 @@ export class PlacesService {
     const scored: { p: PlaceDef; score: number }[] = [];
     for (const p of PLACES) {
       if (opts.country && p.country !== opts.country) continue;
+      // City-states and capitals (Berlin, Hamburg, Damascus …): offer the city only, not a same-named region.
+      if (p.kind === 'region' && PLACES.some((c) => c.parent === p.key && c.kind === 'city' && c.names.de === p.names.de)) continue;
       if (!MARKETS.find((m) => m.code === p.country)?.enabled) continue;
       let best = 99;
       for (const s of SPELLINGS.get(p.key)!) {

@@ -1,277 +1,308 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { FormEvent, Suspense, useEffect, useMemo, useState } from 'react';
-import { FiFilter, FiX } from 'react-icons/fi';
+import { FormEvent, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { FiBookmark, FiShare2, FiSliders, FiX } from 'react-icons/fi';
+import Dialog from '@/components/Dialog';
 import PropertyCard, { PropertyCardSkeleton } from '@/components/PropertyCard';
-import { EmptyState, ErrorState, PageLoader } from '@/components/States';
+import SearchFilters from '@/components/SearchFilters';
+import { Alert, EmptyState, ErrorState, PageLoader } from '@/components/States';
 import { useI18n } from '@/i18n';
 import { api } from '@/lib/api';
-import { errorMessage } from '@/lib/errors';
 import { useAuth } from '@/lib/auth';
-import { COUNTRIES, CURRENCIES, PROPERTY_TYPES, PURPOSES, SORT_OPTIONS, type Paginated, type Property, type SearchParams } from '@/lib/types';
+import { errorMessage } from '@/lib/errors';
+import { formatNumber } from '@/lib/format';
+import { useMarket } from '@/lib/market';
+import { plural } from '@/lib/plural';
+import { fromParams, hasPrice, impliedCurrency, toApi, toQueryString, type Filters, type RemovedField } from '@/lib/search-state';
+import { SORT_OPTIONS, type Paginated, type Property } from '@/lib/types';
 
-const KEYS = ['q', 'purpose', 'type', 'countryCode', 'city', 'postalCode', 'currency', 'minPrice', 'maxPrice', 'rooms', 'bedrooms', 'sort', 'page'] as const;
-type Filters = Partial<Record<(typeof KEYS)[number], string>>;
-
-function toApi(f: Filters): SearchParams {
-  const num = (v?: string) => (v && !Number.isNaN(Number(v)) ? Number(v) : undefined);
-  return {
-    q: f.q || undefined,
-    purpose: (f.purpose as SearchParams['purpose']) || undefined,
-    type: (f.type as SearchParams['type']) || undefined,
-    city: f.city || undefined,
-    countryCode: (f.countryCode as SearchParams['countryCode']) || undefined,
-    postalCode: f.postalCode || undefined,
-    rooms: num(f.rooms),
-    currency: (f.currency as SearchParams['currency']) || undefined,
-    minPrice: num(f.minPrice),
-    maxPrice: num(f.maxPrice),
-    bedrooms: num(f.bedrooms),
-    sort: (f.sort as SearchParams['sort']) || 'newest',
-    page: num(f.page) || 1,
-    limit: 12,
-  };
-}
+/** Results per URL, kept for this tab so "back" from a listing shows the same list at the same scroll position. */
+const cache = new Map<string, Paginated<Property>>();
+const SCROLL_KEY = 'makaan24.searchScroll';
 
 function SearchView() {
-  const { dict, fmt } = useI18n();
+  const { dict, fmt, locale } = useI18n();
+  const t = dict.ux;
   const { user } = useAuth();
+  const { market } = useMarket();
   const router = useRouter();
-  const [saved, setSaved] = useState<string | null>(null);
   const params = useSearchParams();
-  const applied = useMemo<Filters>(() => Object.fromEntries(KEYS.map((k) => [k, params.get(k) || ''])), [params]);
-  const [draft, setDraft] = useState<Filters>(applied);
-  const [result, setResult] = useState<Paginated<Property> | null>(null);
+  const query = params.toString();
+  const applied = useMemo(() => fromParams(new URLSearchParams(query)), [query]);
+  const [result, setResult] = useState<Paginated<Property> | null>(() => cache.get(query) ?? null);
   const [error, setError] = useState<unknown>(null);
-  const [showFilters, setShowFilters] = useState(false);
+  const [sheet, setSheet] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [saveOpen, setSaveOpen] = useState(false);
   const [reload, setReload] = useState(0);
+  const [placeName, setPlaceName] = useState<string | null>(null);
+  const restored = useRef(false);
 
-  useEffect(() => setDraft(applied), [applied]);
+  // Without explicit country/place in the link, the saved market preference applies (and becomes part of the link).
+  useEffect(() => {
+    if (!applied.country && !applied.place && market !== 'ALL' && !params.has('country')) {
+      router.replace(`/search/?${toQueryString({ ...applied, country: market })}`, { scroll: false });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [market]);
 
   useEffect(() => {
-    let active = true;
-    setResult(null);
+    let live = true;
     setError(null);
+    const cached = cache.get(query);
+    if (cached) setResult(cached);
+    else setResult(null);
     api
       .listProperties(toApi(applied))
-      .then((r) => active && setResult(r))
-      .catch((e) => active && setError(e));
+      .then((r) => {
+        if (!live) return;
+        cache.set(query, r);
+        setResult(r);
+      })
+      .catch((e) => live && setError(e));
     return () => {
-      active = false;
+      live = false;
     };
-  }, [applied, reload]);
+  }, [query, applied, reload]);
 
-  const push = (f: Filters) => {
-    // Prices in different currencies cannot be compared: a currency is required for price filters and sorting.
-    if ((f.minPrice || f.maxPrice || f.sort === 'price_asc' || f.sort === 'price_desc') && !f.currency) f = { ...f, currency: 'EUR' };
-    const q = new URLSearchParams();
-    Object.entries(f).forEach(([k, v]) => v && q.set(k, v));
-    router.push(`/search/${q.toString() ? `?${q}` : ''}`);
+  // Restore the scroll position once when coming back to the same search (saved when a result is opened).
+  useEffect(() => {
+    if (!result || restored.current) return;
+    restored.current = true;
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(SCROLL_KEY) ?? 'null') as { q: string; y: number } | null;
+      if (!saved || saved.q !== query) return;
+      sessionStorage.removeItem(SCROLL_KEY);
+      // The router may scroll to the top after rendering; apply again shortly after.
+      const apply = () => window.scrollTo({ top: saved.y, behavior: 'instant' as ScrollBehavior });
+      requestAnimationFrame(apply);
+      setTimeout(apply, 60);
+      setTimeout(apply, 250);
+    } catch {
+      /* ignore */
+    }
+  }, [result, query]);
+
+  const rememberScroll = () => {
+    try {
+      sessionStorage.setItem(SCROLL_KEY, JSON.stringify({ q: query, y: window.scrollY }));
+    } catch {
+      /* ignore */
+    }
   };
 
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    setShowFilters(false);
-    push({ ...draft, page: '' });
+  useEffect(() => {
+    if (!applied.place) return setPlaceName(null);
+    api.place(applied.place, locale).then((p) => setPlaceName(p.name)).catch(() => setPlaceName(null));
+  }, [applied.place, locale]);
+
+  const go = useCallback(
+    (f: Filters) => {
+      const qs = toQueryString(f);
+      router.push(`/search/${qs ? `?${qs}` : ''}`);
+    },
+    [router],
+  );
+
+  const apply = (f: Filters, removed: RemovedField[]) => {
+    setSheet(false);
+    restored.current = true;
+    setNotice(removed.length ? fmt(t.filters.countryChanged, { country: f.country ? t.market[f.country as 'SY'] : t.market.all, fields: removed.map((r) => t.filters.removed[r]).join(locale === 'ar' ? '، ' : ', ') }) : null);
+    go({ ...f, page: undefined });
+    window.scrollTo({ top: 0 });
   };
 
-  const set = (k: keyof Filters) => (e: { target: { value: string } }) => setDraft((d) => ({ ...d, [k]: e.target.value }));
+  const remove = (keys: (keyof Filters)[]) => {
+    const next = { ...applied };
+    for (const k of keys) delete next[k];
+    go({ ...next, page: undefined });
+  };
+
+  const share = async () => {
+    const url = `${window.location.origin}/search/?${toQueryString({ ...applied, page: undefined })}`;
+    try {
+      if (navigator.share) return await navigator.share({ url, title: dict.search.title });
+      await navigator.clipboard.writeText(url);
+      setNotice(t.results.linkCopied);
+    } catch {
+      /* cancelled */
+    }
+  };
+
   const page = Number(applied.page) || 1;
-  const activeCount = KEYS.filter((k) => !['sort', 'page', 'q'].includes(k) && applied[k]).length;
+  const nf = dict.meta.locale;
+  const currency = hasPrice(applied) ? applied.currency || impliedCurrency(applied.country) : undefined;
+  const chips: { key: string; label: string; keys: (keyof Filters)[] }[] = [
+    applied.purpose ? { key: 'purpose', label: applied.purpose === 'SALE' ? t.filters.buy : t.filters.rent, keys: ['purpose'] } : null,
+    applied.country && !applied.place ? { key: 'country', label: t.market[applied.country as 'SY'] ?? applied.country, keys: ['country', 'postalCode'] } : null,
+    applied.place ? { key: 'place', label: placeName ?? '…', keys: ['place'] } : null,
+    applied.q ? { key: 'q', label: `“${applied.q}”`, keys: ['q'] } : null,
+    applied.type ? { key: 'type', label: dict.types[applied.type as 'HOUSE'], keys: ['type'] } : null,
+    applied.minPrice || applied.maxPrice ? { key: 'price', label: `${applied.minPrice ? formatNumber(Number(applied.minPrice), nf) : '0'}–${applied.maxPrice ? formatNumber(Number(applied.maxPrice), nf) : '∞'} ${currency ?? ''}`, keys: ['minPrice', 'maxPrice'] } : null,
+    applied.rooms ? { key: 'rooms', label: `${plural(nf, Number(applied.rooms), t.card.rooms)}+`, keys: ['rooms'] } : null,
+    applied.minArea || applied.maxArea ? { key: 'area', label: `${applied.minArea ?? 0}–${applied.maxArea ?? '∞'} m²`, keys: ['minArea', 'maxArea'] } : null,
+    applied.postalCode ? { key: 'plz', label: applied.postalCode, keys: ['postalCode'] } : null,
+  ].filter(Boolean) as { key: string; label: string; keys: (keyof Filters)[] }[];
+  const filterCount = chips.length;
 
-  const filters = (
-    <form onSubmit={submit} className="space-y-4">
-      <div>
-        <label className="label" htmlFor="f-q">{dict.search.keyword}</label>
-        <input id="f-q" className="input" value={draft.q} onChange={set('q')} placeholder={dict.home.searchPlaceholder} />
-      </div>
-      <div>
-        <span className="label">{dict.search.purpose}</span>
-        <div className="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
-          {['', ...PURPOSES].map((p) => (
-            <button
-              type="button"
-              key={p || 'any'}
-              onClick={() => setDraft((d) => ({ ...d, purpose: p }))}
-              className={`rounded-lg py-2 text-sm font-medium ${draft.purpose === p ? 'bg-white shadow-sm dark:bg-slate-900' : 'text-slate-600 dark:text-slate-300'}`}
-            >
-              {p ? dict.purposes[p as keyof typeof dict.purposes] : dict.common.any}
-            </button>
-          ))}
-        </div>
-      </div>
-      <div>
-        <label className="label" htmlFor="f-type">{dict.search.type}</label>
-        <select id="f-type" className="input" value={draft.type} onChange={set('type')}>
-          <option value="">{dict.common.any}</option>
-          {PROPERTY_TYPES.map((t) => <option key={t} value={t}>{dict.types[t]}</option>)}
-        </select>
-      </div>
-      <div>
-        <label className="label" htmlFor="f-country">{dict.search2.country}</label>
-        <select id="f-country" className="input" value={draft.countryCode} onChange={set('countryCode')}>
-          <option value="">{dict.common.any}</option>
-          {COUNTRIES.map((c) => <option key={c} value={c}>{dict.listing2.countries[c]}</option>)}
-        </select>
-      </div>
-      <div className="grid grid-cols-[1fr_110px] gap-3">
-        <div>
-          <label className="label" htmlFor="f-city">{dict.search.city}</label>
-          <input id="f-city" className="input" value={draft.city} onChange={set('city')} dir="auto" />
-        </div>
-        <div>
-          <label className="label" htmlFor="f-plz">{dict.search2.postalCode}</label>
-          <input id="f-plz" className="input" value={draft.postalCode} onChange={set('postalCode')} maxLength={10} dir="ltr" />
-        </div>
-      </div>
-      <div>
-        <label className="label" htmlFor="f-cur">{dict.search.currency}</label>
-        <p className="hint !mt-0 mb-1">{dict.search2.currencyRequired}</p>
-        <select id="f-cur" className="input" value={draft.currency} onChange={set('currency')}>
-          <option value="">{dict.common.any}</option>
-          {CURRENCIES.map((c) => <option key={c} value={c}>{dict.currencies[c]}</option>)}
-        </select>
-      </div>
-      <div className="grid grid-cols-2 gap-3">
-        <div>
-          <label className="label" htmlFor="f-min">{dict.search.minPrice}</label>
-          <input id="f-min" className="input" inputMode="numeric" type="number" min={0} value={draft.minPrice} onChange={set('minPrice')} />
-        </div>
-        <div>
-          <label className="label" htmlFor="f-max">{dict.search.maxPrice}</label>
-          <input id="f-max" className="input" inputMode="numeric" type="number" min={0} value={draft.maxPrice} onChange={set('maxPrice')} />
-        </div>
-      </div>
-      <div>
-        <label className="label" htmlFor="f-rooms">{dict.search2.rooms}</label>
-        <select id="f-rooms" className="input" value={draft.rooms} onChange={set('rooms')}>
-          <option value="">{dict.common.any}</option>
-          {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}+</option>)}
-        </select>
-      </div>
-      <div>
-        <label className="label" htmlFor="f-bed">{dict.search.bedrooms}</label>
-        <select id="f-bed" className="input" value={draft.bedrooms} onChange={set('bedrooms')}>
-          <option value="">{dict.common.any}</option>
-          {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}+</option>)}
-        </select>
-      </div>
-      <div className="flex gap-2 pt-2">
-        <button type="submit" className="btn-primary flex-1">{dict.search.apply}</button>
-        <button type="button" className="btn-secondary" onClick={() => { setShowFilters(false); push({}); }}>
-          {dict.search.reset}
-        </button>
-      </div>
-    </form>
+  const filters = (prefix: string) => (
+    <SearchFilters idPrefix={prefix} initial={applied} onApply={apply} onReset={() => { setSheet(false); go({}); }} />
   );
 
   return (
-    <div className="container-page py-8">
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold sm:text-3xl">{dict.search.title}</h1>
-          {result && <p className="mt-1 text-sm text-slate-600 dark:text-slate-400" role="status">{fmt(dict.search.results, { count: result.meta.total })}</p>}
-          <details className="mt-1 text-xs text-slate-600 dark:text-slate-400">
-            <summary className="cursor-pointer underline">{dict.search2.rankingInfo}</summary>
-            <p className="mt-1 max-w-xl">{dict.search2.rankingText}</p>
-          </details>
-        </div>
-        <div className="flex items-center gap-2">
-          <label className="sr-only" htmlFor="sort">{dict.search.sort}</label>
-          <select
-            id="sort"
-            className="input !w-auto"
-            value={applied.sort || 'newest'}
-            onChange={(e) => push({ ...applied, sort: e.target.value, page: '' })}
-          >
-            {SORT_OPTIONS.map((s) => <option key={s} value={s}>{dict.search.sortOptions[s]}</option>)}
-          </select>
-          <button
-            type="button"
-            className="btn-secondary"
-            onClick={async () => {
-              if (!user) return router.push(`/login/?next=${encodeURIComponent('/search/?' + params.toString())}`);
-              const name = window.prompt(dict.searches.name, [applied.city, applied.q].filter(Boolean).join(' ') || dict.search.title);
-              if (!name) return;
-              const { page: _p, ...rest } = toApi(applied);
-              await api.saveSearch(name.slice(0, 80), Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined)), true).then(() => setSaved(dict.searches.saved)).catch((e) => setSaved(errorMessage(e, dict)));
-            }}
-          >
-            {dict.searches.save}
-          </button>
-          <button type="button" className="btn-secondary lg:hidden" onClick={() => setShowFilters(true)}>
-            <FiFilter className="h-4 w-4" />
-            {dict.search.filters}
-            {activeCount > 0 && <span className="rounded-full bg-brand-600 px-1.5 text-xs text-white">{activeCount}</span>}
-          </button>
-        </div>
-      </div>
-
-      {saved && <p className="mb-4 rounded-xl bg-emerald-50 px-4 py-2 text-sm text-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-200" role="status">{saved}</p>}
-      <div className="grid gap-8 lg:grid-cols-[280px_1fr]">
-        <aside className="hidden lg:block">
-          <div className="card sticky top-24 p-5">{filters}</div>
+    <div className="container-page py-6 sm:py-8">
+      <div className="grid gap-8 lg:grid-cols-[300px_1fr]">
+        <aside className="hidden lg:block" aria-label={t.filters.title}>
+          <div className="sticky top-[calc(var(--header-h)+1rem)] max-h-[calc(100vh-var(--header-h)-2rem)] overflow-y-auto bg-slate-50 pe-1 dark:bg-slate-950">
+            {filters('fd')}
+          </div>
         </aside>
 
-        {showFilters && (
-          <div className="fixed inset-0 z-50 flex items-end bg-black/40 lg:hidden" onClick={() => setShowFilters(false)}>
-            <div
-              className="max-h-[90vh] w-full overflow-y-auto rounded-t-3xl bg-white p-5 dark:bg-slate-900"
-              style={{ paddingBottom: 'calc(1.25rem + env(safe-area-inset-bottom))' }}
-              onClick={(e) => e.stopPropagation()}
-              role="dialog"
-              aria-modal="true"
-              aria-label={dict.search.filters}
-            >
-              <div className="mb-4 flex items-center justify-between">
-                <h2 className="text-lg font-bold">{dict.search.filters}</h2>
-                <button type="button" className="btn-ghost !px-2" onClick={() => setShowFilters(false)} aria-label={dict.common.close}>
-                  <FiX className="h-5 w-5" />
-                </button>
-              </div>
-              {filters}
+        <section aria-labelledby="results-title">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h1 id="results-title" className="text-2xl">{placeName ?? dict.search.title}</h1>
+              <p className="num mt-1 text-sm text-slate-600 dark:text-slate-400" role="status" aria-live="polite">
+                {result ? plural(nf, result.meta.total, t.results.count, (n) => formatNumber(n, nf)) : dict.common.loading}
+                {currency && <> · {fmt(t.results.inCurrency, { currency: dict.currencies[currency as 'EUR'] })}</>}
+              </p>
+            </div>
+            <div className="flex w-full items-center gap-2 sm:w-auto">
+              <button type="button" className="btn-secondary shrink-0 lg:hidden" onClick={() => setSheet(true)} aria-haspopup="dialog">
+                <FiSliders className="h-4 w-4" aria-hidden />
+                {t.filters.title}
+                {filterCount > 0 && <span className="num rounded-full bg-brand-600 px-1.5 text-xs text-white dark:bg-brand-300 dark:text-slate-950">{filterCount}</span>}
+              </button>
+              <label className="sr-only" htmlFor="sort">{dict.search.sort}</label>
+              <select
+                id="sort"
+                className="input min-w-0 flex-1 sm:!w-auto sm:flex-none"
+                value={applied.sort || 'newest'}
+                onChange={(e) => {
+                  const next = { ...applied, sort: e.target.value, page: undefined };
+                  if (hasPrice(next) && !next.currency && !impliedCurrency(next.country)) {
+                    setSheet(true);
+                    setNotice(t.filters.currencyNeeded);
+                    return;
+                  }
+                  go(next);
+                }}
+              >
+                {SORT_OPTIONS.map((s) => <option key={s} value={s}>{dict.search.sortOptions[s]}</option>)}
+              </select>
+              <button type="button" className="btn-ghost shrink-0 !px-3" onClick={share}>
+                <FiShare2 className="h-4 w-4" aria-hidden />
+                <span className="sr-only xl:not-sr-only">{t.results.shareSearch}</span>
+              </button>
+              <button type="button" className="btn-ghost shrink-0 !px-3" onClick={() => (user ? setSaveOpen(true) : router.push(`/login/?next=${encodeURIComponent(`/search/?${query}`)}`))}>
+                <FiBookmark className="h-4 w-4" aria-hidden />
+                <span className="sr-only xl:not-sr-only">{t.results.saveSearch}</span>
+              </button>
             </div>
           </div>
-        )}
 
-        <section>
-          {error ? (
-            <ErrorState message={errorMessage(error, dict)} onRetry={() => setReload((n) => n + 1)} />
-          ) : !result ? (
-            <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-              {Array.from({ length: 6 }, (_, i) => <PropertyCardSkeleton key={i} />)}
-            </div>
-          ) : result.data.length === 0 ? (
-            <EmptyState title={dict.search.noResults} text={dict.search.noResultsHint} />
-          ) : (
-            <>
-              <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-                {result.data.map((p) => <PropertyCard key={p.id} property={p} />)}
-              </div>
-              {result.meta.totalPages > 1 && (
-                <nav className="mt-8 flex items-center justify-center gap-3" aria-label="pagination">
-                  <button type="button" className="btn-secondary" disabled={page <= 1} onClick={() => push({ ...applied, page: String(page - 1) })}>
-                    {dict.search.previous}
+          {chips.length > 0 && (
+            <ul className="mt-4 flex flex-wrap gap-2" aria-label={t.filters.title}>
+              {chips.map((c) => (
+                <li key={c.key}>
+                  <button type="button" className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3 text-sm text-slate-800 hover:border-slate-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100" onClick={() => remove(c.keys)} aria-label={fmt(t.results.removeFilter, { name: c.label })}>
+                    <span className="num">{c.label}</span>
+                    <FiX className="h-3.5 w-3.5" aria-hidden />
                   </button>
-                  <span className="text-sm text-slate-600 dark:text-slate-400">
-                    {fmt(dict.search.pageOf, { page, total: result.meta.totalPages })}
-                  </span>
-                  <button
-                    type="button"
-                    className="btn-secondary"
-                    disabled={page >= result.meta.totalPages}
-                    onClick={() => push({ ...applied, page: String(page + 1) })}
-                  >
-                    {dict.search.next}
-                  </button>
-                </nav>
-              )}
-            </>
+                </li>
+              ))}
+            </ul>
           )}
+
+          {notice && <div className="mt-4"><Alert kind="info">{notice}</Alert></div>}
+
+          <div className="mt-6">
+            {error ? (
+              <ErrorState message={errorMessage(error, dict)} onRetry={() => setReload((n) => n + 1)} />
+            ) : !result ? (
+              <div className="grid gap-x-5 gap-y-8 sm:grid-cols-2 xl:grid-cols-3">{Array.from({ length: 6 }, (_, i) => <PropertyCardSkeleton key={i} />)}</div>
+            ) : result.data.length === 0 ? (
+              <EmptyState title={t.results.emptyTitle} text={t.results.emptyText} />
+            ) : (
+              <>
+                <div className="grid gap-x-5 gap-y-8 sm:grid-cols-2 xl:grid-cols-3" onClickCapture={rememberScroll}>
+                  {result.data.map((p, i) => <PropertyCard key={p.id} property={p} priority={i < 2} />)}
+                </div>
+                {result.meta.totalPages > 1 && (
+                  <nav className="mt-10 flex items-center justify-center gap-3" aria-label="pagination">
+                    <button type="button" className="btn-secondary" disabled={page <= 1} onClick={() => { go({ ...applied, page: String(page - 1) }); window.scrollTo({ top: 0 }); }}>
+                      {dict.search.previous}
+                    </button>
+                    <span className="num text-sm text-slate-600 dark:text-slate-400">{fmt(dict.search.pageOf, { page, total: result.meta.totalPages })}</span>
+                    <button type="button" className="btn-secondary" disabled={page >= result.meta.totalPages} onClick={() => { go({ ...applied, page: String(page + 1) }); window.scrollTo({ top: 0 }); }}>
+                      {dict.search.next}
+                    </button>
+                  </nav>
+                )}
+              </>
+            )}
+          </div>
         </section>
       </div>
+
+      {sheet && (
+        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label={t.filters.title} onKeyDown={(e) => e.key === 'Escape' && setSheet(false)}>
+          <button type="button" className="absolute inset-0 bg-slate-950/40" aria-label={t.filters.close} onClick={() => setSheet(false)} tabIndex={-1} />
+          <div className="absolute inset-x-0 bottom-0 flex max-h-[92dvh] flex-col rounded-t-2xl bg-slate-50 dark:bg-slate-950" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
+            <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3 dark:border-slate-800">
+              <h2 className="text-lg">{t.filters.title}</h2>
+              <button type="button" className="btn-ghost !px-2" onClick={() => setSheet(false)} aria-label={t.filters.close} autoFocus>
+                <FiX className="h-5 w-5" aria-hidden />
+              </button>
+            </div>
+            <div className="overflow-y-auto px-4 pb-3 pt-4">{filters('fm')}</div>
+          </div>
+        </div>
+      )}
+
+      <SaveSearchDialog open={saveOpen} onClose={() => setSaveOpen(false)} filters={applied} defaultName={[placeName, applied.purpose && (applied.purpose === 'SALE' ? t.filters.buy : t.filters.rent)].filter(Boolean).join(' · ') || dict.search.title} onSaved={() => { setSaveOpen(false); setNotice(t.results.saved); }} />
     </div>
+  );
+}
+
+function SaveSearchDialog({ open, onClose, filters, defaultName, onSaved }: { open: boolean; onClose: () => void; filters: Filters; defaultName: string; onSaved: () => void }) {
+  const { dict } = useI18n();
+  const t = dict.ux.results;
+  const [name, setName] = useState(defaultName);
+  const [alerts, setAlerts] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { if (open) { setName(defaultName); setError(null); } }, [open, defaultName]);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      const { page: _p, limit: _l, ...rest } = toApi(filters);
+      await api.saveSearch(name.trim().slice(0, 80) || defaultName, Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined && v !== 'newest')), alerts);
+      onSaved();
+    } catch (err) {
+      setError(errorMessage(err, dict));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Dialog open={open} onClose={onClose} title={t.saveTitle}>
+      <form onSubmit={submit} className="space-y-4">
+        {error && <Alert>{error}</Alert>}
+        <div>
+          <label className="label" htmlFor="ss-name">{t.saveName}</label>
+          <input id="ss-name" className="input" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} dir="auto" required />
+        </div>
+        <label className="flex items-start gap-3 text-sm">
+          <input type="checkbox" className="mt-1 h-5 w-5 rounded border-slate-300 text-brand-600" checked={alerts} onChange={(e) => setAlerts(e.target.checked)} />
+          <span>{t.saveAlerts}</span>
+        </label>
+        <button type="submit" className="btn-primary w-full" disabled={busy}>{t.saveButton}</button>
+      </form>
+    </Dialog>
   );
 }
 

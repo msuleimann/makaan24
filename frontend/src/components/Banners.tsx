@@ -21,13 +21,13 @@ export default function Banners() {
   return (
     <>
       {config && config.environment !== 'production' && config.environment !== 'development' && (
-        <div className="bg-amber-400 px-4 py-1.5 text-center text-xs font-semibold text-amber-950" role="status">{dict.launch.stagingBanner}</div>
+        <div className="bg-warning-300 px-4 py-1.5 text-center text-xs font-semibold text-slate-900" role="status">{dict.launch.stagingBanner}</div>
       )}
       {config && !config.operatorComplete && config.environment !== 'development' && (
         <div className="bg-slate-800 px-4 py-1.5 text-center text-xs text-white" role="status">{dict.launch.previewBanner}</div>
       )}
       {user && !user.emailVerifiedAt && (
-        <div className="border-b border-amber-200 bg-amber-50 px-4 py-2 text-center text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/60 dark:text-amber-100" role="status">
+        <div className="border-b border-warning-300 bg-warning-50 px-4 py-2 text-center text-sm text-warning-600 dark:border-slate-700 dark:bg-slate-900 dark:text-warning-300" role="status">
           {dict.auth2.notVerifiedBanner}{' '}
           {sent ? (
             <span>{dict.auth2.resendDone}</span>
@@ -39,7 +39,7 @@ export default function Banners() {
         </div>
       )}
       {user && (user.role === 'ADMIN' || user.role === 'MODERATOR') && !user.mfaEnabled && (
-        <div className="bg-red-600 px-4 py-2 text-center text-sm text-white" role="alert">
+        <div className="bg-danger-600 px-4 py-2 text-center text-sm text-white" role="alert">
           {dict.security.mfaRequiredStaff}{' '}
           <Link href="/account/security/" className="font-semibold underline">{dict.admin.enableMfa}</Link>
         </div>

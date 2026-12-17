@@ -1,6 +1,6 @@
 import { isNativeApp } from './platform';
 import { secureStore } from './secure-store';
-import type { Conversation, ConversationSummary, ListingAction, Paginated, Property, PropertyImage, PropertyInput, PublicConfig, SearchParams, User } from './types';
+import type { Conversation, ConversationSummary, ListingAction, Names, Paginated, PlaceSuggestion, Property, PropertyImage, PropertyInput, PublicConfig, SearchParams, User } from './types';
 
 export const API_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api').replace(/\/$/, '');
 
@@ -156,7 +156,9 @@ export const api = {
   getProperty: (id: string) => request<Property>(`/properties/${encodeURIComponent(id)}`),
   recordView: (id: string) => request(`/properties/${id}/view`, json('POST')).catch(() => {}),
   myProperties: () => request<Property[]>('/properties/mine'),
-  stats: () => request<{ available: number; cities: { city: string; count: number }[] }>('/properties/stats'),
+  stats: () => request<{ available: number; cities: { key: string; countryCode: 'SY' | 'DE'; names?: Names; count: number }[] }>('/properties/stats'),
+  places: (q: string, locale: string, country?: string) => request<PlaceSuggestion[]>(`/places${toQuery({ q, locale, country })}`),
+  place: (key: string, locale: string) => request<PlaceSuggestion>(`/places/${encodeURIComponent(key)}${toQuery({ locale })}`),
   features: () => request<{ id: string; name: string }[]>('/properties/features'),
   createProperty: (data: PropertyInput) => request<Property>('/properties', json('POST', data)),
   updateProperty: (id: string, data: Partial<PropertyInput>) => request<Property>(`/properties/${id}`, json('PATCH', data)),

@@ -19,13 +19,13 @@ export default function BottomNav() {
     { href: user ? '/account/' : '/login/', label: user ? dict.nav.account : dict.nav.login, icon: FiUser },
   ];
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 backdrop-blur dark:border-slate-800 dark:bg-slate-950/95 md:hidden" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }} aria-label="App">
-      <ul className="grid grid-cols-5">
+    <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-slate-50/95 backdrop-blur-sm dark:border-slate-800 dark:bg-slate-950/95 md:hidden" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }} aria-label="App">
+      <ul className="grid h-[var(--bottom-nav-h)] grid-cols-5">
         {items.map(({ href, label, icon: Icon }) => {
           const active = href === '/' ? pathname === '/' : pathname.startsWith(href.replace(/\/$/, ''));
           return (
             <li key={href}>
-              <Link href={href} aria-current={active ? 'page' : undefined} className={`flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium ${active ? 'text-brand-600 dark:text-brand-400' : 'text-slate-500 dark:text-slate-400'}`}>
+              <Link href={href} aria-current={active ? 'page' : undefined} className={`flex h-full flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${active ? 'text-brand-600 dark:text-brand-300' : 'text-slate-600 dark:text-slate-400'}`}>
                 <Icon className="h-5 w-5" aria-hidden />
                 <span className="max-w-full truncate px-1">{label}</span>
               </Link>

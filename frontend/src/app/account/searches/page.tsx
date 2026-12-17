@@ -1,5 +1,7 @@
 'use client';
 
+import { savedSearchQuery } from '@/lib/search-state';
+
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import RequireAuth from '@/components/RequireAuth';
@@ -29,8 +31,8 @@ function Searches() {
                 <input type="checkbox" className="h-5 w-5 rounded border-slate-300" checked={s.alertsEnabled} onChange={async (e) => { await api.updateSavedSearch(s.id, { alertsEnabled: e.target.checked }); load(); }} />
                 {dict.searches.alerts}
               </label>
-              <Link href={`/search/?${new URLSearchParams(Object.entries(s.params).map(([k, v]) => [k, String(v)]))}`} className="btn-secondary !min-h-[36px] !py-1.5">{dict.searches.open}</Link>
-              <button type="button" className="btn-ghost !min-h-[36px] !py-1.5 text-red-700 dark:text-red-400" onClick={async () => { await api.deleteSavedSearch(s.id); load(); }}>{dict.common.delete}</button>
+              <Link href={`/search/?${savedSearchQuery(s.params)}`} className="btn-secondary !min-h-[36px] !py-1.5">{dict.searches.open}</Link>
+              <button type="button" className="btn-ghost !min-h-[36px] !py-1.5 text-danger-600 dark:text-danger-300" onClick={async () => { await api.deleteSavedSearch(s.id); load(); }}>{dict.common.delete}</button>
             </li>
           ))}
         </ul>

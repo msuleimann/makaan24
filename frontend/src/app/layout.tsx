@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import { headers } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import AppShell from '@/components/AppShell';
 import './globals.css';
 
@@ -28,24 +28,39 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: 'cover',
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
-    { media: '(prefers-color-scheme: dark)', color: '#020617' },
+    { media: '(prefers-color-scheme: light)', color: '#F7F6F2' },
+    { media: '(prefers-color-scheme: dark)', color: '#141816' },
   ],
 };
 
 
+const LOCALES = ['ar', 'de', 'en'] as const;
+type L = (typeof LOCALES)[number];
+const defaultLocale: L = (LOCALES as readonly string[]).includes(process.env.NEXT_PUBLIC_DEFAULT_LOCALE ?? '') ? (process.env.NEXT_PUBLIC_DEFAULT_LOCALE as L) : 'de';
+
+async function serverLocale(): Promise<L> {
+  const saved = (await cookies()).get('m24_locale')?.value;
+  if (saved && (LOCALES as readonly string[]).includes(saved)) return saved as L;
+  const accept = ((await headers()).get('accept-language') ?? '').slice(0, 2).toLowerCase();
+  return (LOCALES as readonly string[]).includes(accept) ? (accept as L) : defaultLocale;
+}
+
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   // Web build: render per request so every response carries a fresh CSP nonce (see middleware.web.ts).
-  const nonce = process.env.NEXT_PUBLIC_BUILD_TARGET === 'web' ? ((await headers()).get('x-nonce') ?? undefined) : undefined;
+  const web = process.env.NEXT_PUBLIC_BUILD_TARGET === 'web';
+  const nonce = web ? ((await headers()).get('x-nonce') ?? undefined) : undefined;
+  // Web: render the first HTML in the visitor's language (cookie set by the client, else the browser language),
+  // so nothing jumps after loading. The static app build starts with the default and switches on the device.
+  const locale = web ? await serverLocale() : defaultLocale;
   return (
-    <html lang="de" dir="ltr" data-default-locale={process.env.NEXT_PUBLIC_DEFAULT_LOCALE || 'de'} suppressHydrationWarning>
+    <html lang={locale} dir={locale === 'ar' ? 'rtl' : 'ltr'} data-default-locale={defaultLocale} suppressHydrationWarning>
       <head>
         {/* Applies saved language/theme before first paint; must be synchronous to avoid a flash (external file, allowed by the CSP nonce). */}
         {/* eslint-disable-next-line @next/next/no-sync-scripts */}
         <script src="/boot.js" nonce={nonce} />
       </head>
       <body>
-        <AppShell>{children}</AppShell>
+        <AppShell initialLocale={locale}>{children}</AppShell>
       </body>
     </html>
   );

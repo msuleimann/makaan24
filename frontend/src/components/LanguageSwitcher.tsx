@@ -10,7 +10,7 @@ export default function LanguageSwitcher({ compact = false }: { compact?: boolea
       <select
         value={locale}
         onChange={(e) => setLocale(e.target.value as typeof locale)}
-        className={`rounded-xl border-slate-300 bg-white py-2 text-sm font-medium dark:border-slate-700 dark:bg-slate-900 ${compact ? 'pe-8 ps-2' : 'pe-9 ps-3'}`}
+        className={`min-h-[40px] rounded-xl border-slate-300 bg-white py-1.5 text-sm font-medium text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 ${compact ? 'pe-8 ps-2' : 'pe-9 ps-3'}`}
       >
         {LOCALE_LIST.map((l) => (
           <option key={l} value={l}>

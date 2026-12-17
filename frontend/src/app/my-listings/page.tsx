@@ -14,9 +14,9 @@ import { listingHref } from '@/lib/platform';
 import type { Property } from '@/lib/types';
 
 const STATUS_STYLE: Record<string, string> = {
-  PUBLISHED: 'bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200',
-  PENDING_REVIEW: 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200',
-  REJECTED: 'bg-red-100 text-red-900 dark:bg-red-950 dark:text-red-200',
+  PUBLISHED: 'bg-success-50 text-success-600 dark:bg-slate-900 dark:text-success-300',
+  PENDING_REVIEW: 'bg-warning-50 text-warning-600 dark:bg-slate-900 dark:text-warning-300',
+  REJECTED: 'bg-danger-50 text-danger-600 dark:bg-slate-900 dark:text-danger-300',
 };
 
 function MyListings() {
@@ -78,7 +78,7 @@ function MyListings() {
                 <div className="flex flex-wrap gap-2">
                   <Link href={listingHref(p.id)} className="btn-ghost !min-h-[36px] !px-3 !py-1.5"><FiExternalLink className="h-4 w-4" aria-hidden />{dict.mine.view}</Link>
                   <Link href={`/listings/edit/?id=${p.id}`} className="btn-secondary !min-h-[36px] !px-3 !py-1.5"><FiEdit2 className="h-4 w-4" aria-hidden />{dict.common.edit}</Link>
-                  <button type="button" disabled={busy === p.id} onClick={() => remove(p)} className="btn-ghost !min-h-[36px] !px-3 !py-1.5 text-red-700 dark:text-red-400">
+                  <button type="button" disabled={busy === p.id} onClick={() => remove(p)} className="btn-ghost !min-h-[36px] !px-3 !py-1.5 text-danger-600 dark:text-danger-300">
                     {busy === p.id ? <Spinner className="h-4 w-4" /> : <FiTrash2 className="h-4 w-4" aria-hidden />}
                     {dict.common.delete}
                   </button>

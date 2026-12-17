@@ -7,12 +7,15 @@ import en, { BaseDictionary } from './en';
 import extraAr from './extra.ar';
 import extraDe from './extra.de';
 import extraEn, { ExtraDictionary } from './extra.en';
+import uxAr from './ux.ar';
+import uxDe from './ux.de';
+import uxEn, { UxDictionary } from './ux.en';
 
-export type Dictionary = BaseDictionary & ExtraDictionary;
+export type Dictionary = BaseDictionary & ExtraDictionary & { ux: UxDictionary };
 export const LOCALES: Record<'ar' | 'de' | 'en', Dictionary> = {
-  ar: { ...ar, ...extraAr },
-  de: { ...de, ...extraDe },
-  en: { ...en, ...extraEn },
+  ar: { ...ar, ...extraAr, ux: uxAr },
+  de: { ...de, ...extraDe, ux: uxDe },
+  en: { ...en, ...extraEn, ux: uxEn },
 };
 export type Locale = keyof typeof LOCALES;
 export const LOCALE_LIST: Locale[] = ['ar', 'de', 'en'];
@@ -44,10 +47,27 @@ interface I18nValue {
 
 const I18nContext = createContext<I18nValue | null>(null);
 
-export function I18nProvider({ children }: { children: ReactNode }) {
-  const [locale, setLocaleState] = useState<Locale>(fallback);
+/** Cookie read by the web server so the first HTML is already in the right language (no layout shift). */
+export const LOCALE_COOKIE = 'm24_locale';
 
-  useEffect(() => setLocaleState(detectLocale()), []);
+function rememberLocale(l: Locale) {
+  try {
+    localStorage.setItem(STORAGE_KEY, l);
+  } catch {
+    /* ignore */
+  }
+  document.cookie = `${LOCALE_COOKIE}=${l}; Path=/; Max-Age=31536000; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`;
+}
+
+export function I18nProvider({ children, initialLocale }: { children: ReactNode; initialLocale?: Locale }) {
+  const [locale, setLocaleState] = useState<Locale>(initialLocale ?? fallback);
+
+  useEffect(() => {
+    const detected = detectLocale();
+    if (detected !== locale) setLocaleState(detected);
+    rememberLocale(detected);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     const d = LOCALES[locale];
@@ -57,11 +77,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
 
   const setLocale = useCallback((l: Locale) => {
     setLocaleState(l);
-    try {
-      localStorage.setItem(STORAGE_KEY, l);
-    } catch {
-      /* ignore */
-    }
+    rememberLocale(l);
   }, []);
 
   const fmt = useCallback(

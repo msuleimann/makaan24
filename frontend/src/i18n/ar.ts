@@ -1,7 +1,7 @@
 import type { BaseDictionary as Dictionary } from './en';
 
 const ar: Dictionary = {
-  meta: { dir: 'rtl', locale: 'ar-SY', name: 'العربية' },
+  meta: { dir: 'rtl', locale: 'ar-SY-u-nu-latn', name: 'العربية' },
   common: {
     appName: 'مكان24',
     tagline: 'لاقِ بيتك الجاي',

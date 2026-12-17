@@ -1,3 +1,9 @@
+/* Fonts are self-hosted (no requests to Google). Latin: IBM Plex Sans; Arabic: IBM Plex Sans Arabic. */
+@import '@fontsource/ibm-plex-sans/latin-400.css';
+@import '@fontsource/ibm-plex-sans/latin-500.css';
+@import '@fontsource/ibm-plex-sans/latin-600.css';
+@import '@fontsource/ibm-plex-sans/latin-ext-400.css';
+@import '@fontsource/ibm-plex-sans/latin-ext-600.css';
 @import '@fontsource/ibm-plex-sans-arabic/400.css';
 @import '@fontsource/ibm-plex-sans-arabic/500.css';
 @import '@fontsource/ibm-plex-sans-arabic/600.css';
@@ -8,16 +14,53 @@
 @tailwind utilities;
 
 @layer base {
+  :root {
+    --header-h: 64px;
+    --bottom-nav-h: 58px;
+    color-scheme: light;
+  }
+  .dark {
+    color-scheme: dark;
+  }
   html {
     -webkit-tap-highlight-color: transparent;
-    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
   }
   body {
     @apply bg-slate-50 text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100;
+    line-height: 1.6;
     padding-bottom: env(safe-area-inset-bottom);
   }
+  /* Arabic needs more vertical room for dots and marks; headings stay a little tighter. */
+  html:lang(ar) body {
+    line-height: 1.8;
+  }
+  html:lang(ar) :is(h1, h2, h3) {
+    line-height: 1.45;
+    letter-spacing: 0;
+  }
+  html:not(:lang(ar)) :is(h1, h2) {
+    letter-spacing: -0.01em;
+  }
+  h1, h2, h3 {
+    @apply font-semibold text-slate-900 dark:text-slate-50;
+  }
+  /* Prices, areas and counts line up and never switch numeral style mid-number. */
+  .num {
+    font-variant-numeric: tabular-nums lining-nums;
+    unicode-bidi: isolate;
+  }
   :focus-visible {
-    @apply outline-none ring-2 ring-brand-500 ring-offset-2 ring-offset-white dark:ring-offset-slate-950;
+    @apply outline-none ring-2 ring-brand-500 ring-offset-2 ring-offset-white dark:ring-brand-300 dark:ring-offset-slate-950;
+  }
+  ::selection {
+    @apply bg-brand-100 text-brand-900;
   }
 }
 
@@ -25,38 +68,61 @@
   .container-page {
     @apply mx-auto w-full max-w-6xl px-4 sm:px-6;
   }
+  /* Content surface: hairline border, no shadow. */
   .card {
-    @apply rounded-2xl border border-slate-200/70 bg-white shadow-card dark:border-slate-800 dark:bg-slate-900;
+    @apply rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900;
   }
   .btn {
-    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60;
+    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-55;
   }
   .btn-primary {
-    @apply btn bg-brand-600 text-white hover:bg-brand-700 active:bg-brand-800;
+    @apply btn bg-brand-600 text-white hover:bg-brand-700 active:bg-brand-800 dark:bg-brand-500 dark:hover:bg-brand-400 dark:active:bg-brand-600;
   }
   .btn-secondary {
-    @apply btn border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800;
+    @apply btn border border-slate-300 bg-white text-slate-900 hover:border-slate-400 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800;
   }
   .btn-ghost {
     @apply btn text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800;
   }
   .btn-danger {
-    @apply btn bg-red-600 text-white hover:bg-red-700;
+    @apply btn bg-danger-600 text-white hover:brightness-90;
   }
   .label {
     @apply mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300;
   }
   .input {
-    @apply block w-full rounded-xl border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 placeholder:text-slate-400 focus:border-brand-500 focus:ring-brand-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 sm:text-sm;
+    @apply block min-h-[44px] w-full rounded-xl border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 placeholder:text-slate-500 focus:border-brand-600 focus:ring-brand-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-400 dark:focus:border-brand-300 dark:focus:ring-brand-300;
   }
   .hint {
     @apply mt-1 text-xs text-slate-500 dark:text-slate-400;
   }
   .field-error {
-    @apply mt-1 text-xs font-medium text-red-600 dark:text-red-400;
+    @apply mt-1 text-xs font-medium text-danger-600 dark:text-danger-300;
   }
   .chip {
     @apply inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-200;
+  }
+  .link {
+    @apply font-medium text-brand-600 underline-offset-4 hover:underline dark:text-brand-300;
+  }
+  /* The signature shape: a Damascene window arch on the top edge of key images. */
+  .arch {
+    border-start-start-radius: 9999px 40%;
+    border-start-end-radius: 9999px 40%;
+  }
+  .arch-soft {
+    border-start-start-radius: 28px;
+    border-start-end-radius: 28px;
+  }
+  /* Segmented control (buy / rent). */
+  .segmented {
+    @apply inline-flex rounded-xl border border-slate-300 bg-white p-1 dark:border-slate-700 dark:bg-slate-900;
+  }
+  .segmented > button {
+    @apply min-h-[40px] flex-1 rounded-lg px-4 text-sm font-semibold text-slate-600 transition-colors dark:text-slate-300;
+  }
+  .segmented > button[aria-pressed='true'] {
+    @apply bg-brand-600 text-white dark:bg-brand-500;
   }
 }
 
@@ -65,4 +131,13 @@
   background-position: left 0.5rem center;
   padding-left: 2.25rem;
   padding-right: 0.75rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

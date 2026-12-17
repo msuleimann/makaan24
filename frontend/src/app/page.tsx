@@ -3,157 +3,132 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { FormEvent, useCallback, useEffect, useState } from 'react';
-import { FiArrowLeft, FiArrowRight, FiGlobe, FiPhoneCall, FiSearch, FiTag } from 'react-icons/fi';
+import CourtyardArt from '@/components/CourtyardArt';
+import PlaceInput, { type PlaceValue } from '@/components/PlaceInput';
 import PropertyCard, { PropertyCardSkeleton } from '@/components/PropertyCard';
-import { EmptyState, ErrorState } from '@/components/States';
+import { ErrorState } from '@/components/States';
 import { useI18n } from '@/i18n';
 import { api } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
-import type { Property, Purpose } from '@/lib/types';
+import { formatNumber } from '@/lib/format';
+import { countryOfPlace, useMarket } from '@/lib/market';
+import { toQueryString } from '@/lib/search-state';
+import type { Names, Property, Purpose } from '@/lib/types';
+
+type City = { key: string; countryCode: 'SY' | 'DE'; names?: Names; count: number };
 
 export default function HomePage() {
-  const { dict, dir, fmt } = useI18n();
+  const { dict, locale } = useI18n();
+  const t = dict.ux;
   const router = useRouter();
+  const { market } = useMarket();
   const [purpose, setPurpose] = useState<Purpose>('SALE');
-  const [q, setQ] = useState('');
+  const [place, setPlace] = useState<PlaceValue>({});
   const [latest, setLatest] = useState<Property[] | null>(null);
-  const [cities, setCities] = useState<{ city: string; count: number }[]>([]);
+  const [cities, setCities] = useState<City[]>([]);
   const [error, setError] = useState<unknown>(null);
+  const country = market === 'ALL' ? undefined : market;
 
   const load = useCallback(() => {
     setError(null);
     setLatest(null);
-    api
-      .listProperties({ limit: 8, sort: 'newest' })
-      .then((r) => setLatest(r.data))
-      .catch(setError);
-    api
-      .stats()
-      .then((s) => setCities(s.cities))
-      .catch(() => setCities([]));
-  }, []);
+    api.listProperties({ limit: 6, sort: 'newest', countryCode: country }).then((r) => setLatest(r.data)).catch(setError);
+    api.stats().then((s) => setCities(s.cities)).catch(() => setCities([]));
+  }, [country]);
 
   useEffect(load, [load]);
 
   const onSearch = (e: FormEvent) => {
     e.preventDefault();
-    const params = new URLSearchParams({ purpose });
-    if (q.trim()) params.set('q', q.trim());
-    router.push(`/search/?${params}`);
+    const c = countryOfPlace(place.place) ?? country;
+    router.push(`/search/?${toQueryString({ purpose, place: place.place, q: place.q, country: c })}`);
   };
 
-  const Arrow = dir === 'rtl' ? FiArrowLeft : FiArrowRight;
+  const shownCities = cities.filter((c) => !country || c.countryCode === country).slice(0, 8);
+  const nf = dict.meta.locale;
 
   return (
     <>
-      <section className="relative overflow-hidden bg-gradient-to-br from-brand-700 via-brand-600 to-brand-800 text-white">
-        <div className="absolute inset-0 opacity-10 [background-image:radial-gradient(circle_at_1px_1px,white_1px,transparent_0)] [background-size:22px_22px]" aria-hidden />
-        <div className="container-page relative py-14 sm:py-20">
-          <h1 className="max-w-2xl text-3xl font-bold leading-tight sm:text-5xl">{dict.home.heroTitle}</h1>
-          <p className="mt-4 max-w-xl text-base text-brand-100 sm:text-lg">{dict.home.heroSubtitle}</p>
+      <section className="container-page grid items-center gap-10 pb-10 pt-6 sm:pt-10 lg:grid-cols-[minmax(0,1fr)_380px] lg:pb-16 lg:pt-14">
+        <div className="min-w-0 max-w-xl">
+          <h1 className="text-3xl sm:text-4xl">{t.home.title}</h1>
+          <p className="mt-3 text-base text-slate-600 dark:text-slate-400 sm:text-lg">{t.home.lead}</p>
 
-          <form onSubmit={onSearch} className="mt-8 max-w-2xl rounded-2xl bg-white p-2 text-slate-900 shadow-2xl dark:bg-slate-900 dark:text-white">
-            <div className="flex gap-1 p-1" role="tablist">
+          <form onSubmit={onSearch} className="mt-6 space-y-4" role="search">
+            <div className="segmented w-full sm:w-auto" role="group" aria-label={t.filters.purpose}>
               {(['SALE', 'RENT'] as Purpose[]).map((p) => (
-                <button
-                  key={p}
-                  type="button"
-                  role="tab"
-                  aria-selected={purpose === p}
-                  onClick={() => setPurpose(p)}
-                  className={`rounded-lg px-4 py-2 text-sm font-semibold transition ${
-                    purpose === p ? 'bg-brand-600 text-white' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
-                  }`}
-                >
-                  {p === 'SALE' ? dict.home.buy : dict.home.rent}
+                <button key={p} type="button" aria-pressed={purpose === p} onClick={() => setPurpose(p)}>
+                  {p === 'SALE' ? t.filters.buy : t.filters.rent}
                 </button>
               ))}
             </div>
-            <div className="flex flex-col gap-2 p-1 sm:flex-row">
-              <label className="relative flex-1">
-                <span className="sr-only">{dict.home.searchPlaceholder}</span>
-                <FiSearch className="pointer-events-none absolute start-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" aria-hidden />
-                <input
-                  value={q}
-                  onChange={(e) => setQ(e.target.value)}
-                  placeholder={dict.home.searchPlaceholder}
-                  className="input !border-slate-200 ps-10 !text-base dark:!border-slate-700"
-                  enterKeyHint="search"
-                />
-              </label>
-              <button type="submit" className="btn-primary px-6">
-                {dict.home.searchButton}
-              </button>
-            </div>
+            <PlaceInput
+              id="home-place"
+              label={t.place.label}
+              placeholder={country === 'DE' ? t.place.placeholderDE : t.place.placeholder}
+              country={country}
+              value={place}
+              onChange={setPlace}
+            />
+            <button type="submit" className="btn-primary w-full sm:w-auto sm:min-w-[10rem]">
+              {dict.home.searchButton}
+            </button>
           </form>
+
+          {/* One scrollable row with a fixed height, reserved while loading, so nothing below moves. */}
+          <nav className="mt-8 h-[4.75rem]" aria-labelledby="home-cities">
+            {shownCities.length > 0 && (
+              <>
+                <h2 id="home-cities" className="text-sm font-medium text-slate-600 dark:text-slate-400">{t.home.cities}</h2>
+                <ul className="-mx-4 mt-2 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
+                  {shownCities.map((c) => (
+                    <li key={c.key} className="shrink-0">
+                      <Link
+                        href={`/search/?${toQueryString({ place: c.key, country: c.countryCode })}`}
+                        className="inline-flex min-h-[40px] items-center gap-2 rounded-full border border-slate-300 bg-white px-3.5 text-sm text-slate-900 hover:border-brand-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:border-brand-300"
+                      >
+                        <span>{c.names?.[locale] ?? c.key}</span>
+                        <span className="num text-slate-500 dark:text-slate-400">{formatNumber(c.count, nf)}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </nav>
         </div>
+        <CourtyardArt className="hidden h-auto w-full max-w-[380px] justify-self-end lg:block" />
       </section>
 
-      <section className="container-page mt-12">
-        <div className="mb-5 flex items-end justify-between gap-4">
-          <h2 className="text-2xl font-bold">{dict.home.latest}</h2>
-          <Link href="/search/" className="flex items-center gap-1 text-sm font-semibold text-brand-600 hover:text-brand-700 dark:text-brand-400">
-            {dict.common.seeAll} <Arrow className="h-4 w-4" />
-          </Link>
+      <section className="container-page pb-6" aria-labelledby="latest">
+        <div className="mb-5 flex items-end justify-between gap-4 border-t border-slate-200 pt-8 dark:border-slate-800">
+          <h2 id="latest" className="text-xl">{t.home.latest}</h2>
+          <Link href={`/search/?${toQueryString({ country })}`} className="link text-sm">{t.home.allListings}</Link>
         </div>
         {error ? (
           <ErrorState message={errorMessage(error, dict)} onRetry={load} />
-        ) : latest === null ? (
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {Array.from({ length: 4 }, (_, i) => <PropertyCardSkeleton key={i} />)}
-          </div>
+        ) : !latest ? (
+          <div className="grid gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">{Array.from({ length: 6 }, (_, i) => <PropertyCardSkeleton key={i} />)}</div>
         ) : latest.length === 0 ? (
-          <EmptyState title={dict.home.emptyTitle} text={dict.home.emptyText} action={{ href: '/listings/new/', label: dict.home.ctaButton }} />
+          <div className="rounded-2xl border border-dashed border-slate-300 px-6 py-12 text-center dark:border-slate-700">
+            <h3 className="text-lg">{t.home.emptyTitle}</h3>
+            <p className="mx-auto mt-2 max-w-md text-sm text-slate-600 dark:text-slate-400">{t.home.emptyText}</p>
+            <Link href="/listings/new/" className="btn-primary mt-5">{t.home.emptyAction}</Link>
+          </div>
         ) : (
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {latest.map((p) => <PropertyCard key={p.id} property={p} />)}
+          <div className="grid gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
+            {latest.map((p, i) => <PropertyCard key={p.id} property={p} priority={i === 0} />)}
           </div>
         )}
       </section>
 
-      {cities.length > 0 && (
-        <section className="container-page mt-14">
-          <h2 className="mb-5 text-2xl font-bold">{dict.home.popularCities}</h2>
-          <div className="flex flex-wrap gap-3">
-            {cities.map((c) => (
-              <Link
-                key={c.city}
-                href={`/search/?city=${encodeURIComponent(c.city)}`}
-                className="card flex items-center gap-3 px-4 py-3 transition hover:border-brand-300 hover:shadow-md"
-              >
-                <span className="font-semibold">{c.city}</span>
-                <span className="text-sm text-slate-500">{fmt(dict.home.listingsIn, { count: c.count })}</span>
-              </Link>
-            ))}
-          </div>
-        </section>
-      )}
-
-      <section className="container-page mt-14 grid gap-4 sm:grid-cols-3">
-        {[
-          { icon: FiTag, t: dict.home.why1Title, d: dict.home.why1Text },
-          { icon: FiPhoneCall, t: dict.home.why2Title, d: dict.home.why2Text },
-          { icon: FiGlobe, t: dict.home.why3Title, d: dict.home.why3Text },
-        ].map(({ icon: Icon, t, d }) => (
-          <div key={t} className="card p-5">
-            <span className="grid h-10 w-10 place-items-center rounded-xl bg-brand-50 text-brand-600 dark:bg-brand-950 dark:text-brand-300">
-              <Icon className="h-5 w-5" aria-hidden />
-            </span>
-            <h3 className="mt-3 font-semibold">{t}</h3>
-            <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{d}</p>
-          </div>
-        ))}
-      </section>
-
-      <section className="container-page mt-14">
-        <div className="flex flex-col items-start gap-4 rounded-3xl bg-slate-900 p-8 text-white dark:bg-slate-800 sm:flex-row sm:items-center sm:justify-between sm:p-10">
+      <section className="container-page pb-4 pt-10" aria-labelledby="home-cta">
+        <div className="flex flex-col items-start gap-4 border-t border-slate-200 pt-8 dark:border-slate-800 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="text-2xl font-bold">{dict.home.ctaTitle}</h2>
-            <p className="mt-2 max-w-xl text-slate-300">{dict.home.ctaText}</p>
+            <h2 id="home-cta" className="text-xl">{dict.home.ctaTitle}</h2>
+            <p className="mt-1 max-w-xl text-slate-600 dark:text-slate-400">{dict.home.ctaText}</p>
           </div>
-          <Link href="/listings/new/" className="btn bg-white text-slate-900 hover:bg-slate-100">
-            {dict.home.ctaButton}
-          </Link>
+          <Link href="/listings/new/" className="btn-secondary">{dict.home.ctaButton}</Link>
         </div>
       </section>
     </>

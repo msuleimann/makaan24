@@ -25,7 +25,9 @@ import { TrustModule } from './trust/trust.module';
     ConfigModule.forRoot({ isGlobal: true, validate: validateEnv, envFilePath: process.env.APP_ENV === 'test' ? [] : ['.env'] }),
     // In-memory rate limits are per process. With several API replicas, configure a shared store (e.g. Redis) – see docs/launch/SECURITY.md.
     ThrottlerModule.forRoot({
-      throttlers: [{ ttl: 60_000, limit: 120 }],
+      // General per-IP limit for reads. Many people in Syria share one public IP (carrier-grade NAT),
+      // so this is generous; logins, messages and uploads have much stricter limits of their own.
+      throttlers: [{ ttl: 60_000, limit: Number(process.env.RATE_LIMIT_PER_MINUTE) || 300 }],
       // Tests disable limits except in the dedicated rate-limit test (TEST_THROTTLE=1).
       skipIf: () => process.env.APP_ENV === 'test' && process.env.TEST_THROTTLE !== '1',
     }),

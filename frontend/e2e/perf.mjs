@@ -1,6 +1,6 @@
 /**
  * Repeatable performance measurement (lab conditions, not field data).
- * Mobile 390×844, CPU slowed 4×, network "slow 4G" (150 ms RTT, 1.6 Mbit/s down, 750 kbit/s up), cold cache.
+ * Returning Arabic-speaking visitor, mobile 390×844, CPU slowed 4×, network "slow 4G" (150 ms RTT, 1.6 Mbit/s down, 750 kbit/s up), cold cache.
  * Reports the median of RUNS loads per page: FCP, LCP, CLS, transferred KB, JS KB, request count.
  *   BASE=http://localhost:3000 RUNS=3 node e2e/perf.mjs
  */
@@ -21,6 +21,8 @@ for (const [name, path] of pages) {
   const runs = [];
   for (let i = 0; i < RUNS; i++) {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
+    // Returning visitor who chose Arabic (localStorage + cookie, as the app sets them).
+    await ctx.addCookies([{ name: 'm24_locale', value: 'ar', url: BASE }]);
     await ctx.addInitScript(() => {
       localStorage.setItem('makaan24.locale', 'ar');
       window.__perf = { lcp: 0, cls: 0 };
