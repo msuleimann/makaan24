@@ -11,7 +11,9 @@ describe('Authentication & account security (e2e)', () => {
 
   it('reports health and readiness', async () => {
     const res = await ctx.http().get('/api/health').expect(200);
-    expect(res.body.database).toBe('up');
+    expect(res.body).toMatchObject({ database: 'up', migrations: 'up', storage: 'up' });
+    await ctx.http().get('/api/health/ready').expect(200);
+    await ctx.http().get('/api/health/live').expect(200, { status: 'ok' });
   });
 
   it('registration does not reveal whether an email exists and requires accepting the terms', async () => {

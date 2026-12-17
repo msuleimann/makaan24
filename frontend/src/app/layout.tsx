@@ -34,12 +34,12 @@ export const viewport: Viewport = {
 
 // Applies saved language/theme before first paint to avoid a flash of the wrong direction or colors.
 const bootScript = `(function(){try{var l=localStorage.getItem('makaan24.locale')||(navigator.language||'').slice(0,2);
-if(['ar','de','en'].indexOf(l)<0)l='${process.env.NEXT_PUBLIC_DEFAULT_LOCALE || 'ar'}';document.documentElement.lang=l;document.documentElement.dir=l==='ar'?'rtl':'ltr';
+if(['ar','de','en'].indexOf(l)<0)l='${process.env.NEXT_PUBLIC_DEFAULT_LOCALE || 'de'}';document.documentElement.lang=l;document.documentElement.dir=l==='ar'?'rtl':'ltr';
 var t=localStorage.getItem('makaan24.theme');if(t==='dark'||(!t&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark');}catch(e){}})();`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ar" dir="rtl" suppressHydrationWarning>
+    <html lang="de" dir="ltr" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: bootScript }} />
       </head>

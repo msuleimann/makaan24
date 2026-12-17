@@ -2,6 +2,21 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSCameraUsageDescription</key>
+	<string>Makaan24 uses the camera only when you take photos for your listing. / Makaan24 nutzt die Kamera nur, wenn Sie Fotos für Ihr Inserat aufnehmen.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Makaan24 needs access to the photos you choose for your listing. / Makaan24 benötigt Zugriff auf die Fotos, die Sie für Ihr Inserat auswählen.</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.makaan24.app</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>makaan24</string>
+			</array>
+		</dict>
+	</array>
   <key>CAPACITOR_DEBUG</key>
 	<string>$(CAPACITOR_DEBUG)</string>
 	<key>CFBundleDevelopmentRegion</key>

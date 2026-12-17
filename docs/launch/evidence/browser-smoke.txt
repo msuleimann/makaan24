@@ -1,0 +1,20 @@
+✔ home renders in German with skip link and legal footer
+✔ a11y (axe, WCAG A/AA) home
+✔ impressum warns while operator data is missing
+✔ privacy policy page renders
+✔ a11y legal page
+✔ register → verification mail → verify → login
+✔ a11y listing form
+✔ create German rental listing with required legal fields + photo
+✔ new account listing goes to review (not public yet), SSR page 404
+✔ search with price filter forces a currency and shows results
+✔ a11y search
+✔ public listing page is server-rendered with JSON-LD
+✔ a11y public listing
+✔ logout
+✔ anonymous report returns a tracking code
+✔ mobile Arabic: RTL layout, no horizontal scroll
+✔ mobile English: listing page
+✔ no uncaught page errors
+
+18/18 passed

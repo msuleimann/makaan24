@@ -1,6 +1,9 @@
-# Production stack: PostgreSQL + API + web (Caddy with automatic HTTPS).
-#   cp .env.example .env   # then fill in the values
+# Production / staging stack: PostgreSQL + API + web (Next.js) + Caddy (HTTPS).
+#   cp .env.production.example .env            # compose values: DOMAIN, POSTGRES_PASSWORD …
+#   cp backend/.env.example backend/.env.production   # API secrets (APP_ENV=staging|production)
 #   docker compose up -d --build
+# Nothing is published except ports 80/443 of the proxy. The database is not reachable from outside.
+name: makaan24-prod
 services:
   db:
     image: postgres:16-alpine
@@ -23,13 +26,13 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    env_file: ./backend/.env.production
     environment:
       NODE_ENV: production
       DATABASE_URL: postgresql://makaan24:${POSTGRES_PASSWORD}@db:5432/makaan24?schema=public
-      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
-      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-7d}
-      CORS_ORIGINS: https://${DOMAIN:?set DOMAIN in .env}
+      WEB_URL: https://${DOMAIN:?set DOMAIN in .env}
       PUBLIC_URL: https://${DOMAIN}
+      CORS_ORIGINS: https://${DOMAIN},capacitor://localhost,https://localhost
       UPLOAD_DIR: /app/uploads
     volumes:
       - uploads:/app/uploads
@@ -40,17 +43,30 @@ services:
       args:
         NEXT_PUBLIC_API_URL: https://${DOMAIN}/api
         NEXT_PUBLIC_SITE_URL: https://${DOMAIN}
-        NEXT_PUBLIC_DEFAULT_LOCALE: ${DEFAULT_LOCALE:-ar}
+        NEXT_PUBLIC_DEFAULT_LOCALE: ${DEFAULT_LOCALE:-de}
     restart: unless-stopped
     depends_on:
-      - api
+      api:
+        condition: service_healthy
+    environment:
+      INTERNAL_API_URL: http://api:3001/api
+      NEXT_PUBLIC_SITE_URL: https://${DOMAIN}
+      SEO_INDEXING: ${SEO_INDEXING:-false}
+
+  proxy:
+    image: caddy:2.8-alpine
+    restart: unless-stopped
+    depends_on:
+      - web
     environment:
       DOMAIN: ${DOMAIN}
+      STAGING_BASIC_AUTH: ${STAGING_BASIC_AUTH:-}
     ports:
       - "80:80"
       - "443:443"
       - "443:443/udp"
     volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
       - caddy-config:/config
 

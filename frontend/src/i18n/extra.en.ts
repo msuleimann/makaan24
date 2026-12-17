@@ -131,7 +131,7 @@ const extraEn = {
     rentPeriod: 'Rental period',
     rentPeriods: { MONTHLY: 'Long-term (monthly)', SHORT_TERM: 'Short-term' } as Record<string, string>,
     energyTitle: 'Energy certificate',
-    energyHint: 'Required in Germany for residential buildings if a certificate exists (§ 87 GEG).',
+    energyHint: 'Required in Germany for residential buildings if a certificate exists (§ 87 GEG, now GModG).',
     energyType: 'Certificate',
     energyTypes: { CONSUMPTION: 'Energy consumption certificate', DEMAND: 'Energy demand certificate', NONE_AVAILABLE: 'Not yet available', NOT_REQUIRED: 'Not required (e.g. listed building)' } as Record<string, string>,
     energyValue: 'Energy value (kWh/m²·a)',

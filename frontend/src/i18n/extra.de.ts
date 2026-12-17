@@ -133,7 +133,7 @@ const extraDe: ExtraDictionary = {
     rentPeriod: 'Mietdauer',
     rentPeriods: { MONTHLY: 'Langfristig (monatlich)', SHORT_TERM: 'Kurzzeitig' },
     energyTitle: 'Energieausweis',
-    energyHint: 'In Deutschland für Wohngebäude Pflicht, wenn ein Energieausweis vorliegt (§ 87 GEG).',
+    energyHint: 'In Deutschland für Wohngebäude Pflicht, wenn ein Energieausweis vorliegt (§ 87 GEG, seit 2026 GModG).',
     energyType: 'Ausweis',
     energyTypes: { CONSUMPTION: 'Verbrauchsausweis', DEMAND: 'Bedarfsausweis', NONE_AVAILABLE: 'Liegt noch nicht vor', NOT_REQUIRED: 'Nicht erforderlich (z. B. Denkmal)' },
     energyValue: 'Energiekennwert (kWh/m²·a)',

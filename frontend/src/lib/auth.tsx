@@ -28,6 +28,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     await api.logout();
+    // Drop cached pages/photos so the next person on this device sees nothing of this session.
+    try {
+      navigator.serviceWorker?.controller?.postMessage({ type: 'clear' });
+      localStorage.removeItem('makaan24.listingDraft');
+    } catch {
+      /* storage unavailable */
+    }
   }, []);
 
   const value = useMemo(() => ({ user, ready, setUser, logout }), [user, ready, logout]);
