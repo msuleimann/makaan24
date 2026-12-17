@@ -1,300 +1,215 @@
-import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { AuthUser } from '../auth/auth.types';
+import { Prisma, PropertyStatus, UserRole } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
-import { CreatePropertyDto, UpdatePropertyDto } from './dto/property.dto';
-import { PropertyType, PropertyStatus, UserRole } from '@prisma/client';
+import { StorageService } from '../storage/storage.service';
+import { CreatePropertyDto, PropertyQueryDto, UpdatePropertyDto } from './dto/property.dto';
+
+const PUBLIC_INCLUDE = {
+  user: { select: { id: true, name: true, phone: true, email: true } },
+  images: { orderBy: [{ position: 'asc' }, { createdAt: 'asc' }] },
+  features: { include: { feature: { select: { id: true, name: true } } } },
+} satisfies Prisma.PropertyInclude;
+
+const ORDER_BY: Record<string, Prisma.PropertyOrderByWithRelationInput> = {
+  newest: { createdAt: 'desc' },
+  oldest: { createdAt: 'asc' },
+  price_asc: { price: 'asc' },
+  price_desc: { price: 'desc' },
+  area_desc: { area: 'desc' },
+};
 
 @Injectable()
 export class PropertiesService {
-  constructor(private prisma: PrismaService) {}
+  private readonly maxImages: number;
 
-  async create(userId: string, dto: CreatePropertyDto) {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly storage: StorageService,
+    config: ConfigService,
+  ) {
+    this.maxImages = config.get<number>('MAX_IMAGES_PER_PROPERTY') ?? 15;
+  }
+
+  async create(user: AuthUser, dto: CreatePropertyDto) {
+    const { featureIds, ...data } = dto;
     return this.prisma.property.create({
       data: {
-        title: dto.title,
-        description: dto.description,
-        price: dto.price,
-        area: dto.area,
-        bedrooms: dto.bedrooms,
-        bathrooms: dto.bathrooms,
-        type: dto.type,
-        status: dto.status || PropertyStatus.AVAILABLE,
-        address: dto.address,
-        city: dto.city,
-        country: dto.country,
-        userId,
+        ...data,
+        userId: user.id,
+        features: featureIds?.length
+          ? { create: (await this.validFeatureIds(featureIds)).map((featureId) => ({ featureId })) }
+          : undefined,
       },
-      include: {
-        user: {
-          select: {
-            id: true,
-            name: true,
-            email: true,
-            phone: true,
-          },
-        },
-        images: true,
-        features: {
-          include: {
-            feature: true,
-          },
-        },
-      },
+      include: PUBLIC_INCLUDE,
     });
   }
 
-  async findAll(query: any) {
-    const {
-      page = 1,
-      limit = 10,
-      minPrice,
-      maxPrice,
-      minArea,
-      maxArea,
-      bedrooms,
-      bathrooms,
-      type,
-      city,
-      status = PropertyStatus.AVAILABLE,
-    } = query;
+  async findAll(query: PropertyQueryDto) {
+    const where: Prisma.PropertyWhereInput = { status: PropertyStatus.AVAILABLE };
+    if (query.purpose) where.purpose = query.purpose;
+    if (query.type) where.type = query.type;
+    if (query.currency) where.currency = query.currency;
+    if (query.city) where.city = { contains: query.city, mode: 'insensitive' };
+    if (query.bedrooms !== undefined) where.bedrooms = { gte: query.bedrooms };
+    if (query.minPrice !== undefined || query.maxPrice !== undefined) {
+      where.price = { gte: query.minPrice, lte: query.maxPrice };
+    }
+    if (query.minArea !== undefined || query.maxArea !== undefined) {
+      where.area = { gte: query.minArea, lte: query.maxArea };
+    }
+    if (query.q) {
+      const contains = { contains: query.q, mode: 'insensitive' as const };
+      where.OR = [{ title: contains }, { description: contains }, { city: contains }, { address: contains }];
+    }
 
-    const skip = (page - 1) * limit;
-    const take = +limit;
-
-    const where: any = {
-      status,
-    };
-
-    if (minPrice) where.price = { ...where.price, gte: +minPrice };
-    if (maxPrice) where.price = { ...where.price, lte: +maxPrice };
-    if (minArea) where.area = { ...where.area, gte: +minArea };
-    if (maxArea) where.area = { ...where.area, lte: +maxArea };
-    if (bedrooms) where.bedrooms = +bedrooms;
-    if (bathrooms) where.bathrooms = +bathrooms;
-    if (type && Object.values(PropertyType).includes(type)) where.type = type;
-    if (city) where.city = { contains: city, mode: 'insensitive' };
-
-    const [properties, total] = await Promise.all([
+    const [data, total] = await Promise.all([
       this.prisma.property.findMany({
         where,
-        include: {
-          user: {
-            select: {
-              id: true,
-              name: true,
-              email: true,
-              phone: true,
-            },
-          },
-          images: true,
-          features: {
-            include: {
-              feature: true,
-            },
-          },
-        },
-        skip,
-        take,
-        orderBy: {
-          createdAt: 'desc',
-        },
+        include: PUBLIC_INCLUDE,
+        orderBy: [ORDER_BY[query.sort] ?? ORDER_BY.newest, { id: 'asc' }],
+        skip: (query.page - 1) * query.limit,
+        take: query.limit,
       }),
       this.prisma.property.count({ where }),
     ]);
 
     return {
-      data: properties,
-      meta: {
-        total,
-        page: +page,
-        limit: +limit,
-        totalPages: Math.ceil(total / limit),
-      },
+      data,
+      meta: { total, page: query.page, limit: query.limit, totalPages: Math.max(1, Math.ceil(total / query.limit)) },
     };
   }
 
-  async findOne(id: string) {
-    const property = await this.prisma.property.findUnique({
-      where: { id },
-      include: {
-        user: {
-          select: {
-            id: true,
-            name: true,
-            email: true,
-            phone: true,
-          },
-        },
-        images: true,
-        features: {
-          include: {
-            feature: true,
-          },
-        },
-      },
-    });
-
-    if (!property) {
-      throw new NotFoundException(`العقار برقم ${id} غير موجود`);
+  async findOne(id: string, viewer?: AuthUser | null) {
+    const property = await this.prisma.property.findUnique({ where: { id }, include: PUBLIC_INCLUDE });
+    if (!property) throw new NotFoundException('Property not found');
+    // Listings that are not available are only visible to the owner and admins.
+    if (property.status !== PropertyStatus.AVAILABLE && !this.canManage(property.userId, viewer)) {
+      throw new NotFoundException('Property not found');
     }
-
     return property;
   }
 
-  async update(id: string, userId: string, role: UserRole, dto: UpdatePropertyDto) {
-    // تحقق من وجود العقار
-    const property = await this.prisma.property.findUnique({
-      where: { id },
-    });
-
-    if (!property) {
-      throw new NotFoundException(`العقار برقم ${id} غير موجود`);
-    }
-
-    // تحقق من الصلاحيات
-    if (property.userId !== userId && role !== UserRole.ADMIN) {
-      throw new ForbiddenException('ليس لديك صلاحية لتعديل هذا العقار');
-    }
-
-    // تحضير البيانات للتحديث
-    const propertyData: any = {};
-    
-    if (dto.title !== undefined) propertyData.title = dto.title;
-    if (dto.description !== undefined) propertyData.description = dto.description;
-    if (dto.price !== undefined) propertyData.price = dto.price;
-    if (dto.area !== undefined) propertyData.area = dto.area;
-    if (dto.bedrooms !== undefined) propertyData.bedrooms = dto.bedrooms;
-    if (dto.bathrooms !== undefined) propertyData.bathrooms = dto.bathrooms;
-    if (dto.type !== undefined) propertyData.type = dto.type;
-    if (dto.status !== undefined) propertyData.status = dto.status;
-    if (dto.address !== undefined) propertyData.address = dto.address;
-    if (dto.city !== undefined) propertyData.city = dto.city;
-    if (dto.country !== undefined) propertyData.country = dto.country;
-
-    // تحديث العقار
-    return this.prisma.property.update({
-      where: { id },
-      data: propertyData,
-      include: {
-        user: {
-          select: {
-            id: true,
-            name: true,
-            email: true,
-            phone: true,
-          },
-        },
-        images: true,
-        features: {
-          include: {
-            feature: true,
-          },
-        },
-      },
-    });
-  }
-
-  async remove(id: string, userId: string, role: UserRole) {
-    // تحقق من وجود العقار
-    const property = await this.prisma.property.findUnique({
-      where: { id },
-    });
-
-    if (!property) {
-      throw new NotFoundException(`العقار برقم ${id} غير موجود`);
-    }
-
-    // تحقق من الصلاحيات
-    if (property.userId !== userId && role !== UserRole.ADMIN) {
-      throw new ForbiddenException('ليس لديك صلاحية لحذف هذا العقار');
-    }
-
-    // حذف العقار
-    await this.prisma.property.delete({
-      where: { id },
-    });
-
-    return { message: 'تم حذف العقار بنجاح' };
-  }
-
-  async findByUser(userId: string) {
+  findByUser(userId: string) {
     return this.prisma.property.findMany({
       where: { userId },
-      include: {
-        images: true,
-        features: {
-          include: {
-            feature: true,
-          },
-        },
-      },
-      orderBy: {
-        createdAt: 'desc',
-      },
+      include: PUBLIC_INCLUDE,
+      orderBy: { createdAt: 'desc' },
     });
   }
 
-  async addFeature(propertyId: string, featureId: string) {
-    return this.prisma.propertyFeature.create({
-      data: {
-        propertyId,
-        featureId,
-      },
+  async update(id: string, user: AuthUser, dto: UpdatePropertyDto) {
+    await this.assertCanManage(id, user);
+    const { featureIds, ...data } = dto;
+    return this.prisma.$transaction(async (tx) => {
+      if (featureIds) {
+        const valid = await this.validFeatureIds(featureIds);
+        await tx.propertyFeature.deleteMany({ where: { propertyId: id } });
+        if (valid.length) {
+          await tx.propertyFeature.createMany({ data: valid.map((featureId) => ({ propertyId: id, featureId })) });
+        }
+      }
+      return tx.property.update({ where: { id }, data, include: PUBLIC_INCLUDE });
     });
   }
 
-  async removeFeature(propertyId: string, featureId: string) {
-    return this.prisma.propertyFeature.delete({
-      where: {
-        propertyId_featureId: {
-          propertyId,
-          featureId,
-        },
-      },
-    });
+  async remove(id: string, user: AuthUser) {
+    await this.assertCanManage(id, user);
+    const images = await this.prisma.propertyImage.findMany({ where: { propertyId: id }, select: { url: true } });
+    await this.prisma.property.delete({ where: { id } });
+    await Promise.all(images.map((img) => this.storage.deleteByUrl(img.url)));
+    return { success: true };
   }
 
-  async getFeatured(limit: number = 6) {
-    return this.prisma.property.findMany({
-      where: {
-        status: PropertyStatus.AVAILABLE,
-      },
-      include: {
-        user: {
-          select: {
-            id: true,
-            name: true,
-            email: true,
-            phone: true,
-          },
-        },
-        images: true,
-        features: {
-          include: {
-            feature: true,
-          },
-        },
-      },
-      orderBy: {
-        createdAt: 'desc',
-      },
-      take: limit,
+  async addImages(id: string, user: AuthUser, files: Express.Multer.File[]) {
+    if (!files?.length) throw new BadRequestException('No images uploaded');
+    await this.assertCanManage(id, user);
+    const existing = await this.prisma.propertyImage.count({ where: { propertyId: id } });
+    if (existing + files.length > this.maxImages) {
+      throw new BadRequestException(`A listing can have at most ${this.maxImages} images`);
+    }
+    const urls: string[] = [];
+    try {
+      for (const file of files) urls.push(await this.storage.saveImage(file));
+    } catch (err) {
+      await Promise.all(urls.map((u) => this.storage.deleteByUrl(u)));
+      throw err;
+    }
+    await this.prisma.propertyImage.createMany({
+      data: urls.map((url, i) => ({ url, propertyId: id, position: existing + i })),
     });
+    return this.findImages(id);
+  }
+
+  async removeImage(id: string, imageId: string, user: AuthUser) {
+    await this.assertCanManage(id, user);
+    const image = await this.prisma.propertyImage.findFirst({ where: { id: imageId, propertyId: id } });
+    if (!image) throw new NotFoundException('Image not found');
+    await this.prisma.propertyImage.delete({ where: { id: imageId } });
+    await this.storage.deleteByUrl(image.url);
+    return this.findImages(id);
+  }
+
+  async reorderImages(id: string, user: AuthUser, imageIds: string[]) {
+    await this.assertCanManage(id, user);
+    const images = await this.prisma.propertyImage.findMany({ where: { propertyId: id }, select: { id: true } });
+    const known = new Set(images.map((i) => i.id));
+    if (imageIds.length !== known.size || imageIds.some((i) => !known.has(i))) {
+      throw new BadRequestException('imageIds must contain every image of the listing exactly once');
+    }
+    await this.prisma.$transaction(async (tx) => {
+      for (const [position, imageId] of imageIds.entries()) {
+        await tx.propertyImage.update({ where: { id: imageId }, data: { position } });
+      }
+    });
+    return this.findImages(id);
+  }
+
+  listFeatures() {
+    return this.prisma.feature.findMany({ select: { id: true, name: true }, orderBy: { name: 'asc' } });
   }
 
   async getStats() {
-    const [total, available, sold, rented] = await Promise.all([
-      this.prisma.property.count(),
+    const [available, cities] = await Promise.all([
       this.prisma.property.count({ where: { status: PropertyStatus.AVAILABLE } }),
-      this.prisma.property.count({ where: { status: PropertyStatus.SOLD } }),
-      this.prisma.property.count({ where: { status: PropertyStatus.RENTED } }),
+      this.prisma.property.groupBy({
+        by: ['city'],
+        where: { status: PropertyStatus.AVAILABLE },
+        _count: { _all: true },
+        orderBy: { _count: { city: 'desc' } },
+        take: 8,
+      }),
     ]);
+    return { available, cities: cities.map((c) => ({ city: c.city, count: (c._count as { _all: number })._all })) };
+  }
 
-    return {
-      total,
-      available,
-      sold,
-      rented,
-    };
+  private findImages(propertyId: string) {
+    return this.prisma.propertyImage.findMany({
+      where: { propertyId },
+      orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
+    });
+  }
+
+  private canManage(ownerId: string, user?: AuthUser | null) {
+    return !!user && (user.id === ownerId || user.role === UserRole.ADMIN);
+  }
+
+  private async assertCanManage(id: string, user: AuthUser) {
+    const property = await this.prisma.property.findUnique({ where: { id }, select: { userId: true } });
+    if (!property) throw new NotFoundException('Property not found');
+    if (!this.canManage(property.userId, user)) throw new ForbiddenException('You cannot modify this listing');
+  }
+
+  private async validFeatureIds(ids: string[]) {
+    const unique = Array.from(new Set(ids));
+    const found = await this.prisma.feature.findMany({ where: { id: { in: unique } }, select: { id: true } });
+    if (found.length !== unique.length) throw new BadRequestException('Unknown feature id');
+    return unique;
   }
 }
-

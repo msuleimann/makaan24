@@ -1,27 +1,40 @@
-import { Controller, Post, Body, Get, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Patch, Post, UseGuards } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { AuthService } from './auth.service';
-import { LoginDto, RegisterDto } from './dto/auth.dto';
-import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { GetUser } from './decorators/get-user.decorator';
+import { LoginDto, RegisterDto, UpdateProfileDto } from './dto/auth.dto';
+import { JwtAuthGuard } from './guards/jwt-auth.guard';
 
+@ApiTags('Auth')
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly authService: AuthService) {}
+  constructor(private readonly auth: AuthService) {}
 
   @Post('login')
+  @HttpCode(200)
+  @Throttle({ default: { ttl: 15 * 60_000, limit: 10 } })
   login(@Body() dto: LoginDto) {
-    return this.authService.login(dto);
+    return this.auth.login(dto);
   }
 
   @Post('register')
+  @Throttle({ default: { ttl: 60 * 60_000, limit: 5 } })
   register(@Body() dto: RegisterDto) {
-    return this.authService.register(dto);
+    return this.auth.register(dto);
   }
 
-  @UseGuards(JwtAuthGuard)
   @Get('profile')
-  getProfile(@GetUser('id') userId: string) {
-    return this.authService.getProfile(userId);
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  profile(@GetUser('id') userId: string) {
+    return this.auth.getProfile(userId);
+  }
+
+  @Patch('profile')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  updateProfile(@GetUser('id') userId: string, @Body() dto: UpdateProfileDto) {
+    return this.auth.updateProfile(userId, dto);
   }
 }
-

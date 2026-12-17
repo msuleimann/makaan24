@@ -1,97 +1,55 @@
-import { Injectable, UnauthorizedException, ConflictException } from '@nestjs/common';
+import { ConflictException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
+import * as bcrypt from 'bcryptjs';
 import { PrismaService } from '../prisma/prisma.service';
-import { LoginDto, RegisterDto } from './dto/auth.dto';
-import * as bcrypt from 'bcrypt';
+import { PUBLIC_USER_SELECT } from './auth.types';
+import { LoginDto, RegisterDto, UpdateProfileDto } from './dto/auth.dto';
+
+// Used to keep login timing similar whether or not the email exists.
+const DUMMY_HASH = bcrypt.hashSync('timing-equaliser', 12);
 
 @Injectable()
 export class AuthService {
-  constructor(
-    private readonly prisma: PrismaService,
-    private readonly jwtService: JwtService,
-  ) {}
+  constructor(private readonly prisma: PrismaService, private readonly jwt: JwtService) {}
 
   async login(dto: LoginDto) {
-    // البحث عن المستخدم بواسطة البريد الإلكتروني
-    const user = await this.prisma.user.findUnique({
-      where: { email: dto.email },
-    });
-
-    // التحقق من وجود المستخدم وصحة كلمة المرور
-    if (!user || !(await bcrypt.compare(dto.password, user.password))) {
-      throw new UnauthorizedException('بيانات الاعتماد غير صحيحة');
-    }
-
-    // إنشاء توكن JWT
-    const token = this.jwtService.sign({
-      sub: user.id,
-      email: user.email,
-    });
-
-    // إعادة بيانات المستخدم مع التوكن
-    return {
-      user: {
-        id: user.id,
-        email: user.email,
-        name: user.name,
-        role: user.role,
-      },
-      token,
-    };
+    const user = await this.prisma.user.findUnique({ where: { email: dto.email } });
+    const ok = await bcrypt.compare(dto.password, user?.password ?? DUMMY_HASH);
+    if (!user || !ok) throw new UnauthorizedException('Invalid email or password');
+    const { password: _password, ...publicUser } = user;
+    return { user: publicUser, token: this.sign(user.id) };
   }
 
   async register(dto: RegisterDto) {
-    // التحقق من عدم وجود مستخدم بنفس البريد الإلكتروني
-    const existingUser = await this.prisma.user.findUnique({
-      where: { email: dto.email },
-    });
-
-    if (existingUser) {
-      throw new ConflictException('البريد الإلكتروني مستخدم بالفعل');
-    }
-
-    // تشفير كلمة المرور
-    const hashedPassword = await bcrypt.hash(dto.password, 10);
-
-    // إنشاء المستخدم الجديد
+    const exists = await this.prisma.user.findUnique({ where: { email: dto.email }, select: { id: true } });
+    if (exists) throw new ConflictException('Email is already registered');
     const user = await this.prisma.user.create({
       data: {
         email: dto.email,
         name: dto.name,
-        password: hashedPassword,
+        phone: dto.phone || null,
+        password: await bcrypt.hash(dto.password, 12),
       },
+      select: PUBLIC_USER_SELECT,
     });
-
-    // إنشاء توكن JWT
-    const token = this.jwtService.sign({
-      sub: user.id,
-      email: user.email,
-    });
-
-    // إعادة بيانات المستخدم مع التوكن
-    return {
-      user: {
-        id: user.id,
-        email: user.email,
-        name: user.name,
-        role: user.role,
-      },
-      token,
-    };
+    return { user, token: this.sign(user.id) };
   }
 
   async getProfile(userId: string) {
-    const user = await this.prisma.user.findUnique({
+    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: PUBLIC_USER_SELECT });
+    if (!user) throw new UnauthorizedException();
+    return user;
+  }
+
+  updateProfile(userId: string, dto: UpdateProfileDto) {
+    return this.prisma.user.update({
       where: { id: userId },
+      data: { name: dto.name, phone: dto.phone === '' ? null : dto.phone },
+      select: PUBLIC_USER_SELECT,
     });
+  }
 
-    if (!user) {
-      throw new UnauthorizedException('المستخدم غير موجود');
-    }
-
-    // استبعاد كلمة المرور من البيانات المعادة
-    const { password, ...result } = user;
-    return result;
+  private sign(userId: string) {
+    return this.jwt.sign({ sub: userId });
   }
 }
-

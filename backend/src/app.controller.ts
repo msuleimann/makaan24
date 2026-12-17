@@ -1,24 +1,28 @@
-import { Controller, Get } from '@nestjs/common';
-import { AppService } from './app.service';
-import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { Controller, Get, ServiceUnavailableException } from '@nestjs/common';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { SkipThrottle } from '@nestjs/throttler';
+import { PrismaService } from './prisma/prisma.service';
 
 @ApiTags('App')
+@SkipThrottle()
 @Controller()
 export class AppController {
-  constructor(private readonly appService: AppService) {}
+  constructor(private readonly prisma: PrismaService) {}
 
   @Get()
-  @ApiOperation({ summary: 'الصفحة الرئيسية للـ API' })
-  @ApiResponse({ status: 200, description: 'رسالة ترحيب' })
-  getHello(): string {
-    return this.appService.getHello();
+  @ApiOperation({ summary: 'API info' })
+  getInfo() {
+    return { name: 'Makaan24 API', version: '1.1.0' };
   }
 
   @Get('health')
-  @ApiOperation({ summary: 'فحص حالة الخادم' })
-  @ApiResponse({ status: 200, description: 'حالة الخادم' })
-  getHealth(): object {
-    return this.appService.getHealth();
+  @ApiOperation({ summary: 'Health check including database connectivity' })
+  async getHealth() {
+    try {
+      await this.prisma.$queryRaw`SELECT 1`;
+    } catch {
+      throw new ServiceUnavailableException({ status: 'error', database: 'down' });
+    }
+    return { status: 'ok', database: 'up', timestamp: new Date().toISOString() };
   }
 }
-

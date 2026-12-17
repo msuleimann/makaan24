@@ -10,7 +10,7 @@
 
 ### 2. اختيار مهمة للعمل عليها
 
-- راجع قائمة [المشكلات (Issues)](https://github.com/yourusername/makaan24/issues) المفتوحة
+- راجع قائمة [المشكلات (Issues)](https://github.com/msuleimann/makaan24/issues) المفتوحة
 - ابحث عن المشكلات الموسومة بـ `good first issue` للمساهمين الجدد
 - إذا كنت ترغب في إضافة ميزة جديدة، يرجى فتح مشكلة جديدة أولاً لمناقشتها
 

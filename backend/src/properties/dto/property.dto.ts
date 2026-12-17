@@ -1,192 +1,209 @@
-import { IsString, IsNotEmpty, IsNumber, Min, IsOptional, IsEnum } from 'class-validator';
-import { PropertyType, PropertyStatus } from '@prisma/client';
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
+import { Transform, Type } from 'class-transformer';
+import {
+  ArrayMaxSize,
+  IsArray,
+  IsEnum,
+  IsIn,
+  IsInt,
+  IsNumber,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Max,
+  MaxLength,
+  Min,
+  MinLength,
+} from 'class-validator';
+import { Currency, ListingPurpose, PropertyStatus, PropertyType } from '../../generated/prisma/client';
+
+const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 
 export class CreatePropertyDto {
-  @ApiProperty({ 
-    description: 'عنوان العقار',
-    example: 'شقة فاخرة في دمشق الجديدة'
-  })
-  @IsString({ message: 'العنوان يجب أن يكون نصياً' })
-  @IsNotEmpty({ message: 'العنوان مطلوب' })
-  title: string = '';
+  @ApiProperty({ example: 'Modern 3-room apartment in Mezzeh' })
+  @Transform(trim)
+  @IsString()
+  @MinLength(5)
+  @MaxLength(120)
+  title: string;
 
-  @ApiProperty({ 
-    description: 'وصف العقار',
-    example: 'شقة مميزة بإطلالة رائعة على دمشق، تحتوي على جميع وسائل الراحة الحديثة'
-  })
-  @IsString({ message: 'الوصف يجب أن يكون نصياً' })
-  @IsNotEmpty({ message: 'الوصف مطلوب' })
-  description: string = '';
+  @ApiProperty()
+  @Transform(trim)
+  @IsString()
+  @MinLength(20)
+  @MaxLength(5000)
+  description: string;
 
-  @ApiProperty({ 
-    description: 'سعر العقار بالليرة السورية',
-    example: 150000000
-  })
-  @IsNumber({}, { message: 'السعر يجب أن يكون رقماً' })
-  @Min(0, { message: 'السعر يجب أن يكون أكبر من أو يساوي 0' })
-  price: number = 0;
+  @ApiProperty({ enum: ListingPurpose })
+  @IsEnum(ListingPurpose)
+  purpose: ListingPurpose;
 
-  @ApiProperty({ 
-    description: 'مساحة العقار بالمتر المربع',
-    example: 120
-  })
-  @IsNumber({}, { message: 'المساحة يجب أن تكون رقماً' })
-  @Min(0, { message: 'المساحة يجب أن تكون أكبر من أو تساوي 0' })
-  area: number = 0;
+  @ApiProperty({ example: 120000 })
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(1e13)
+  price: number;
 
-  @ApiProperty({ 
-    description: 'عدد غرف النوم',
-    example: 3
-  })
-  @IsNumber({}, { message: 'عدد غرف النوم يجب أن يكون رقماً' })
-  @Min(0, { message: 'عدد غرف النوم يجب أن يكون أكبر من أو يساوي 0' })
-  bedrooms: number = 0;
+  @ApiProperty({ enum: Currency })
+  @IsEnum(Currency)
+  currency: Currency;
 
-  @ApiProperty({ 
-    description: 'عدد الحمامات',
-    example: 2
-  })
-  @IsNumber({}, { message: 'عدد الحمامات يجب أن يكون رقماً' })
-  @Min(0, { message: 'عدد الحمامات يجب أن يكون أكبر من أو يساوي 0' })
-  bathrooms: number = 0;
+  @ApiProperty({ example: 120 })
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(1)
+  @Max(1_000_000)
+  area: number;
 
-  @ApiProperty({ 
-    description: 'نوع العقار',
-    enum: PropertyType,
-    example: PropertyType.APARTMENT
-  })
-  @IsEnum(PropertyType, { message: 'نوع العقار غير صالح' })
-  type: PropertyType = PropertyType.APARTMENT;
+  @ApiProperty({ example: 3 })
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(100)
+  bedrooms: number;
 
-  @ApiProperty({ 
-    description: 'عنوان العقار',
-    example: 'شارع الثورة، دمشق الجديدة'
-  })
-  @IsString({ message: 'العنوان يجب أن يكون نصياً' })
-  @IsNotEmpty({ message: 'العنوان مطلوب' })
-  address: string = '';
+  @ApiProperty({ example: 2 })
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(100)
+  bathrooms: number;
 
-  @ApiProperty({ 
-    description: 'المدينة',
-    example: 'دمشق'
-  })
-  @IsString({ message: 'المدينة يجب أن تكون نصية' })
-  @IsNotEmpty({ message: 'المدينة مطلوبة' })
-  city: string = '';
+  @ApiProperty({ enum: PropertyType })
+  @IsEnum(PropertyType)
+  type: PropertyType;
 
-  @ApiProperty({ 
-    description: 'البلد',
-    example: 'سوريا'
-  })
-  @IsString({ message: 'البلد يجب أن يكون نصياً' })
-  @IsNotEmpty({ message: 'البلد مطلوب' })
-  country: string = '';
+  @ApiProperty({ example: 'Mezzeh, Villas Street 12' })
+  @Transform(trim)
+  @IsString()
+  @MinLength(3)
+  @MaxLength(200)
+  address: string;
 
-  @ApiProperty({ 
-    description: 'حالة العقار',
-    enum: PropertyStatus,
-    example: PropertyStatus.AVAILABLE,
-    required: false
-  })
-  @IsEnum(PropertyStatus, { message: 'حالة العقار غير صالحة' })
+  @ApiProperty({ example: 'Damascus' })
+  @Transform(trim)
+  @IsString()
+  @MinLength(2)
+  @MaxLength(80)
+  city: string;
+
+  @ApiProperty({ example: 'Syria' })
+  @Transform(trim)
+  @IsString()
+  @MinLength(2)
+  @MaxLength(80)
+  country: string;
+
+  @ApiPropertyOptional({ type: [String], description: 'Feature ids' })
   @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(30)
+  @IsUUID('4', { each: true })
+  featureIds?: string[];
+}
+
+export class UpdatePropertyDto extends PartialType(CreatePropertyDto) {
+  @ApiPropertyOptional({ enum: PropertyStatus })
+  @IsOptional()
+  @IsEnum(PropertyStatus)
   status?: PropertyStatus;
 }
 
-export class UpdatePropertyDto {
-  @ApiProperty({ 
-    description: 'عنوان العقار',
-    required: false
-  })
-  @IsString({ message: 'العنوان يجب أن يكون نصياً' })
-  @IsOptional()
-  title?: string;
+export const SORT_OPTIONS = ['newest', 'oldest', 'price_asc', 'price_desc', 'area_desc'] as const;
+export type SortOption = (typeof SORT_OPTIONS)[number];
 
-  @ApiProperty({ 
-    description: 'وصف العقار',
-    required: false
-  })
-  @IsString({ message: 'الوصف يجب أن يكون نصياً' })
+export class PropertyQueryDto {
+  @ApiPropertyOptional({ default: 1 })
   @IsOptional()
-  description?: string;
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(10_000)
+  page = 1;
 
-  @ApiProperty({ 
-    description: 'سعر العقار',
-    required: false
-  })
-  @IsNumber({}, { message: 'السعر يجب أن يكون رقماً' })
-  @Min(0, { message: 'السعر يجب أن يكون أكبر من أو يساوي 0' })
+  @ApiPropertyOptional({ default: 12, maximum: 50 })
   @IsOptional()
-  price?: number;
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(50)
+  limit = 12;
 
-  @ApiProperty({ 
-    description: 'مساحة العقار',
-    required: false
-  })
-  @IsNumber({}, { message: 'المساحة يجب أن تكون رقماً' })
-  @Min(0, { message: 'المساحة يجب أن تكون أكبر من أو تساوي 0' })
+  @ApiPropertyOptional({ description: 'Free text search in title, description, city and address' })
   @IsOptional()
-  area?: number;
+  @Transform(trim)
+  @IsString()
+  @MaxLength(100)
+  q?: string;
 
-  @ApiProperty({ 
-    description: 'عدد غرف النوم',
-    required: false
-  })
-  @IsNumber({}, { message: 'عدد غرف النوم يجب أن يكون رقماً' })
-  @Min(0, { message: 'عدد غرف النوم يجب أن يكون أكبر من أو يساوي 0' })
+  @ApiPropertyOptional({ enum: ListingPurpose })
   @IsOptional()
-  bedrooms?: number;
+  @IsEnum(ListingPurpose)
+  purpose?: ListingPurpose;
 
-  @ApiProperty({ 
-    description: 'عدد الحمامات',
-    required: false
-  })
-  @IsNumber({}, { message: 'عدد الحمامات يجب أن يكون رقماً' })
-  @Min(0, { message: 'عدد الحمامات يجب أن يكون أكبر من أو يساوي 0' })
+  @ApiPropertyOptional({ enum: PropertyType })
   @IsOptional()
-  bathrooms?: number;
-
-  @ApiProperty({ 
-    description: 'نوع العقار',
-    enum: PropertyType,
-    required: false
-  })
-  @IsEnum(PropertyType, { message: 'نوع العقار غير صالح' })
-  @IsOptional()
+  @IsEnum(PropertyType)
   type?: PropertyType;
 
-  @ApiProperty({ 
-    description: 'حالة العقار',
-    enum: PropertyStatus,
-    required: false
-  })
-  @IsEnum(PropertyStatus, { message: 'حالة العقار غير صالحة' })
+  @ApiPropertyOptional({ enum: Currency })
   @IsOptional()
-  status?: PropertyStatus;
+  @IsEnum(Currency)
+  currency?: Currency;
 
-  @ApiProperty({ 
-    description: 'عنوان العقار',
-    required: false
-  })
-  @IsString({ message: 'العنوان يجب أن يكون نصياً' })
+  @ApiPropertyOptional()
   @IsOptional()
-  address?: string;
-
-  @ApiProperty({ 
-    description: 'المدينة',
-    required: false
-  })
-  @IsString({ message: 'المدينة يجب أن تكون نصية' })
-  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(80)
   city?: string;
 
-  @ApiProperty({ 
-    description: 'البلد',
-    required: false
-  })
-  @IsString({ message: 'البلد يجب أن يكون نصياً' })
+  @ApiPropertyOptional()
   @IsOptional()
-  country?: string;
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  minPrice?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  maxPrice?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  minArea?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  maxArea?: number;
+
+  @ApiPropertyOptional({ description: 'Minimum number of bedrooms' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  bedrooms?: number;
+
+  @ApiPropertyOptional({ enum: SORT_OPTIONS, default: 'newest' })
+  @IsOptional()
+  @IsIn(SORT_OPTIONS)
+  sort: SortOption = 'newest';
 }
 
+export class ReorderImagesDto {
+  @ApiProperty({ type: [String] })
+  @IsArray()
+  @ArrayMaxSize(50)
+  @IsUUID('4', { each: true })
+  imageIds: string[];
+}

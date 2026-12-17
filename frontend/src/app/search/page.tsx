@@ -1,247 +1,237 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { useSearchParams } from 'next/navigation';
-import Link from 'next/link';
-import PropertyCard from '../../components/PropertyCard';
-import SearchFilters from '../../components/SearchFilters';
-import { Property } from '../../types';
-import { fetchProperties } from '../../lib/api';
-import { FaFilter, FaSort, FaList, FaTh } from 'react-icons/fa';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { FormEvent, Suspense, useEffect, useMemo, useState } from 'react';
+import { FiFilter, FiX } from 'react-icons/fi';
+import PropertyCard, { PropertyCardSkeleton } from '@/components/PropertyCard';
+import { EmptyState, ErrorState, PageLoader } from '@/components/States';
+import { useI18n } from '@/i18n';
+import { api } from '@/lib/api';
+import { errorMessage } from '@/lib/errors';
+import { CURRENCIES, PROPERTY_TYPES, PURPOSES, SORT_OPTIONS, type Paginated, type Property, type SearchParams } from '@/lib/types';
 
-export default function SearchPage() {
-  const searchParams = useSearchParams();
-  const [properties, setProperties] = useState<Property[]>([]);
-  const [filteredProperties, setFilteredProperties] = useState<Property[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isFiltersVisible, setIsFiltersVisible] = useState(true);
-  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
-  const [sortOption, setSortOption] = useState<string>('newest');
+const KEYS = ['q', 'purpose', 'type', 'city', 'currency', 'minPrice', 'maxPrice', 'bedrooms', 'sort', 'page'] as const;
+type Filters = Partial<Record<(typeof KEYS)[number], string>>;
 
-  // استخراج معلمات البحث
-  const city = searchParams.get('city') || '';
-  const minPrice = searchParams.get('minPrice') || '';
-  const maxPrice = searchParams.get('maxPrice') || '';
-  const bedrooms = searchParams.get('bedrooms') || '';
-  const propertyType = searchParams.get('type') || '';
-  const minArea = searchParams.get('minArea') || '';
-  const maxArea = searchParams.get('maxArea') || '';
+function toApi(f: Filters): SearchParams {
+  const num = (v?: string) => (v && !Number.isNaN(Number(v)) ? Number(v) : undefined);
+  return {
+    q: f.q || undefined,
+    purpose: (f.purpose as SearchParams['purpose']) || undefined,
+    type: (f.type as SearchParams['type']) || undefined,
+    city: f.city || undefined,
+    currency: (f.currency as SearchParams['currency']) || undefined,
+    minPrice: num(f.minPrice),
+    maxPrice: num(f.maxPrice),
+    bedrooms: num(f.bedrooms),
+    sort: (f.sort as SearchParams['sort']) || 'newest',
+    page: num(f.page) || 1,
+    limit: 12,
+  };
+}
+
+function SearchView() {
+  const { dict, fmt } = useI18n();
+  const router = useRouter();
+  const params = useSearchParams();
+  const applied = useMemo<Filters>(() => Object.fromEntries(KEYS.map((k) => [k, params.get(k) || ''])), [params]);
+  const [draft, setDraft] = useState<Filters>(applied);
+  const [result, setResult] = useState<Paginated<Property> | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const [showFilters, setShowFilters] = useState(false);
+  const [reload, setReload] = useState(0);
+
+  useEffect(() => setDraft(applied), [applied]);
 
   useEffect(() => {
-    const loadProperties = async () => {
-      try {
-        const data = await fetchProperties();
-        setProperties(data);
-        setIsLoading(false);
-      } catch (error) {
-        console.error('Error fetching properties:', error);
-        setIsLoading(false);
-      }
+    let active = true;
+    setResult(null);
+    setError(null);
+    api
+      .listProperties(toApi(applied))
+      .then((r) => active && setResult(r))
+      .catch((e) => active && setError(e));
+    return () => {
+      active = false;
     };
+  }, [applied, reload]);
 
-    loadProperties();
-  }, []);
-
-  // تطبيق الفلاتر عند تغيير البيانات أو معلمات البحث
-  useEffect(() => {
-    if (properties.length > 0) {
-      let filtered = [...properties];
-
-      // تطبيق فلتر المدينة
-      if (city) {
-        filtered = filtered.filter(property => property.city.includes(city));
-      }
-
-      // تطبيق فلتر السعر
-      if (minPrice) {
-        filtered = filtered.filter(property => property.price >= parseInt(minPrice));
-      }
-      if (maxPrice) {
-        filtered = filtered.filter(property => property.price <= parseInt(maxPrice));
-      }
-
-      // تطبيق فلتر غرف النوم
-      if (bedrooms) {
-        filtered = filtered.filter(property => property.bedrooms >= parseInt(bedrooms));
-      }
-
-      // تطبيق فلتر نوع العقار
-      if (propertyType && propertyType !== 'ALL') {
-        filtered = filtered.filter(property => property.type === propertyType);
-      }
-
-      // تطبيق فلتر المساحة
-      if (minArea) {
-        filtered = filtered.filter(property => property.area >= parseInt(minArea));
-      }
-      if (maxArea) {
-        filtered = filtered.filter(property => property.area <= parseInt(maxArea));
-      }
-
-      // تطبيق الترتيب
-      switch (sortOption) {
-        case 'newest':
-          filtered.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-          break;
-        case 'price_asc':
-          filtered.sort((a, b) => a.price - b.price);
-          break;
-        case 'price_desc':
-          filtered.sort((a, b) => b.price - a.price);
-          break;
-        case 'area_asc':
-          filtered.sort((a, b) => a.area - b.area);
-          break;
-        case 'area_desc':
-          filtered.sort((a, b) => b.area - a.area);
-          break;
-        default:
-          break;
-      }
-
-      setFilteredProperties(filtered);
-    }
-  }, [properties, city, minPrice, maxPrice, bedrooms, propertyType, minArea, maxArea, sortOption]);
-
-  // تحديد عنوان الصفحة بناءً على معلمات البحث
-  const getPageTitle = () => {
-    if (city) {
-      return `عقارات في ${city}`;
-    } else if (propertyType && propertyType !== 'ALL') {
-      const types: Record<string, string> = {
-        'APARTMENT': 'شقق',
-        'VILLA': 'فلل',
-        'OFFICE': 'مكاتب',
-        'COMMERCIAL': 'عقارات تجارية',
-        'LAND': 'أراضي',
-      };
-      return types[propertyType] || 'عقارات';
-    } else {
-      return 'جميع العقارات';
-    }
+  const push = (f: Filters) => {
+    const q = new URLSearchParams();
+    Object.entries(f).forEach(([k, v]) => v && q.set(k, v));
+    router.push(`/search/${q.toString() ? `?${q}` : ''}`);
   };
 
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    setShowFilters(false);
+    push({ ...draft, page: '' });
+  };
+
+  const set = (k: keyof Filters) => (e: { target: { value: string } }) => setDraft((d) => ({ ...d, [k]: e.target.value }));
+  const page = Number(applied.page) || 1;
+  const activeCount = KEYS.filter((k) => !['sort', 'page', 'q'].includes(k) && applied[k]).length;
+
+  const filters = (
+    <form onSubmit={submit} className="space-y-4">
+      <div>
+        <label className="label" htmlFor="f-q">{dict.search.keyword}</label>
+        <input id="f-q" className="input" value={draft.q} onChange={set('q')} placeholder={dict.home.searchPlaceholder} />
+      </div>
+      <div>
+        <span className="label">{dict.search.purpose}</span>
+        <div className="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
+          {['', ...PURPOSES].map((p) => (
+            <button
+              type="button"
+              key={p || 'any'}
+              onClick={() => setDraft((d) => ({ ...d, purpose: p }))}
+              className={`rounded-lg py-2 text-sm font-medium ${draft.purpose === p ? 'bg-white shadow-sm dark:bg-slate-900' : 'text-slate-600 dark:text-slate-300'}`}
+            >
+              {p ? dict.purposes[p as keyof typeof dict.purposes] : dict.common.any}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div>
+        <label className="label" htmlFor="f-type">{dict.search.type}</label>
+        <select id="f-type" className="input" value={draft.type} onChange={set('type')}>
+          <option value="">{dict.common.any}</option>
+          {PROPERTY_TYPES.map((t) => <option key={t} value={t}>{dict.types[t]}</option>)}
+        </select>
+      </div>
+      <div>
+        <label className="label" htmlFor="f-city">{dict.search.city}</label>
+        <input id="f-city" className="input" value={draft.city} onChange={set('city')} />
+      </div>
+      <div>
+        <label className="label" htmlFor="f-cur">{dict.search.currency}</label>
+        <select id="f-cur" className="input" value={draft.currency} onChange={set('currency')}>
+          <option value="">{dict.common.any}</option>
+          {CURRENCIES.map((c) => <option key={c} value={c}>{dict.currencies[c]}</option>)}
+        </select>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <label className="label" htmlFor="f-min">{dict.search.minPrice}</label>
+          <input id="f-min" className="input" inputMode="numeric" type="number" min={0} value={draft.minPrice} onChange={set('minPrice')} />
+        </div>
+        <div>
+          <label className="label" htmlFor="f-max">{dict.search.maxPrice}</label>
+          <input id="f-max" className="input" inputMode="numeric" type="number" min={0} value={draft.maxPrice} onChange={set('maxPrice')} />
+        </div>
+      </div>
+      <div>
+        <label className="label" htmlFor="f-bed">{dict.search.bedrooms}</label>
+        <select id="f-bed" className="input" value={draft.bedrooms} onChange={set('bedrooms')}>
+          <option value="">{dict.common.any}</option>
+          {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}+</option>)}
+        </select>
+      </div>
+      <div className="flex gap-2 pt-2">
+        <button type="submit" className="btn-primary flex-1">{dict.search.apply}</button>
+        <button type="button" className="btn-secondary" onClick={() => { setShowFilters(false); push({}); }}>
+          {dict.search.reset}
+        </button>
+      </div>
+    </form>
+  );
+
   return (
-    <div className="container mx-auto px-4 py-12">
-      {/* شريط التنقل */}
-      <div className="mb-6">
-        <nav className="flex" aria-label="Breadcrumb">
-          <ol className="inline-flex items-center space-x-1 md:space-x-3 rtl:space-x-reverse">
-            <li className="inline-flex items-center">
-              <Link href="/" className="inline-flex items-center text-sm font-medium text-gray-700 hover:text-primary-600 dark:text-gray-400 dark:hover:text-white">
-                الرئيسية
-              </Link>
-            </li>
-            <li aria-current="page">
-              <div className="flex items-center">
-                <span className="mx-2 text-gray-400">/</span>
-                <span className="text-sm font-medium text-gray-500 dark:text-gray-400">
-                  {getPageTitle()}
-                </span>
-              </div>
-            </li>
-          </ol>
-        </nav>
+    <div className="container-page py-8">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold sm:text-3xl">{dict.search.title}</h1>
+          {result && <p className="mt-1 text-sm text-slate-500">{fmt(dict.search.results, { count: result.meta.total })}</p>}
+        </div>
+        <div className="flex items-center gap-2">
+          <label className="sr-only" htmlFor="sort">{dict.search.sort}</label>
+          <select
+            id="sort"
+            className="input !w-auto"
+            value={applied.sort || 'newest'}
+            onChange={(e) => push({ ...applied, sort: e.target.value, page: '' })}
+          >
+            {SORT_OPTIONS.map((s) => <option key={s} value={s}>{dict.search.sortOptions[s]}</option>)}
+          </select>
+          <button type="button" className="btn-secondary lg:hidden" onClick={() => setShowFilters(true)}>
+            <FiFilter className="h-4 w-4" />
+            {dict.search.filters}
+            {activeCount > 0 && <span className="rounded-full bg-brand-600 px-1.5 text-xs text-white">{activeCount}</span>}
+          </button>
+        </div>
       </div>
 
-      <div className="flex flex-col md:flex-row gap-8">
-        {/* الفلاتر الجانبية */}
-        {isFiltersVisible && (
-          <div className="md:w-1/4">
-            <div className="bg-white dark:bg-gray-800 rounded-lg shadow-lg p-6 sticky top-24">
-              <h2 className="text-2xl font-bold text-primary-600 dark:text-primary-400 mb-6">فلترة النتائج</h2>
-              <SearchFilters />
+      <div className="grid gap-8 lg:grid-cols-[280px_1fr]">
+        <aside className="hidden lg:block">
+          <div className="card sticky top-24 p-5">{filters}</div>
+        </aside>
+
+        {showFilters && (
+          <div className="fixed inset-0 z-50 flex items-end bg-black/40 lg:hidden" onClick={() => setShowFilters(false)}>
+            <div
+              className="max-h-[90vh] w-full overflow-y-auto rounded-t-3xl bg-white p-5 dark:bg-slate-900"
+              style={{ paddingBottom: 'calc(1.25rem + env(safe-area-inset-bottom))' }}
+              onClick={(e) => e.stopPropagation()}
+              role="dialog"
+              aria-modal="true"
+              aria-label={dict.search.filters}
+            >
+              <div className="mb-4 flex items-center justify-between">
+                <h2 className="text-lg font-bold">{dict.search.filters}</h2>
+                <button type="button" className="btn-ghost !px-2" onClick={() => setShowFilters(false)} aria-label={dict.common.close}>
+                  <FiX className="h-5 w-5" />
+                </button>
+              </div>
+              {filters}
             </div>
           </div>
         )}
 
-        {/* قائمة العقارات */}
-        <div className={isFiltersVisible ? 'md:w-3/4' : 'w-full'}>
-          {/* شريط التحكم */}
-          <div className="flex flex-col md:flex-row justify-between items-center mb-6 gap-4">
-            <div>
-              <h1 className="text-2xl font-bold">{getPageTitle()}</h1>
-              <p className="text-gray-600 dark:text-gray-400">
-                {isLoading ? 'جاري التحميل...' : `${filteredProperties.length} عقار`}
-              </p>
+        <section>
+          {error ? (
+            <ErrorState message={errorMessage(error, dict)} onRetry={() => setReload((n) => n + 1)} />
+          ) : !result ? (
+            <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+              {Array.from({ length: 6 }, (_, i) => <PropertyCardSkeleton key={i} />)}
             </div>
-            
-            <div className="flex items-center gap-4">
-              {/* زر إظهار/إخفاء الفلاتر (للشاشات الصغيرة) */}
-              <button
-                onClick={() => setIsFiltersVisible(!isFiltersVisible)}
-                className="md:hidden bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 px-4 py-2 rounded-md border border-gray-300 dark:border-gray-600 flex items-center"
-              >
-                <FaFilter className="mr-2" />
-                <span>{isFiltersVisible ? 'إخفاء الفلاتر' : 'إظهار الفلاتر'}</span>
-              </button>
-              
-              {/* اختيار طريقة العرض */}
-              <div className="flex border border-gray-300 dark:border-gray-600 rounded-md overflow-hidden">
-                <button
-                  onClick={() => setViewMode('grid')}
-                  className={`px-3 py-2 ${viewMode === 'grid' ? 'bg-primary-600 text-white' : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300'}`}
-                >
-                  <FaTh />
-                </button>
-                <button
-                  onClick={() => setViewMode('list')}
-                  className={`px-3 py-2 ${viewMode === 'list' ? 'bg-primary-600 text-white' : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300'}`}
-                >
-                  <FaList />
-                </button>
-              </div>
-              
-              {/* اختيار الترتيب */}
-              <div className="relative">
-                <select
-                  value={sortOption}
-                  onChange={(e) => setSortOption(e.target.value)}
-                  className="appearance-none bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 px-4 py-2 pr-8 rounded-md border border-gray-300 dark:border-gray-600 focus:outline-none focus:ring-2 focus:ring-primary-500"
-                >
-                  <option value="newest">الأحدث</option>
-                  <option value="price_asc">السعر: من الأقل للأعلى</option>
-                  <option value="price_desc">السعر: من الأعلى للأقل</option>
-                  <option value="area_asc">المساحة: من الأصغر للأكبر</option>
-                  <option value="area_desc">المساحة: من الأكبر للأصغر</option>
-                </select>
-                <div className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
-                  <FaSort className="text-gray-400" />
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* عرض العقارات */}
-          {isLoading ? (
-            <div className={`grid ${viewMode === 'grid' ? 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3' : 'grid-cols-1'} gap-8`}>
-              {[...Array(6)].map((_, index) => (
-                <div key={index} className="h-80 bg-gray-200 dark:bg-gray-700 rounded-lg animate-pulse"></div>
-              ))}
-            </div>
-          ) : filteredProperties.length > 0 ? (
-            <div className={`grid ${viewMode === 'grid' ? 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3' : 'grid-cols-1'} gap-8`}>
-              {filteredProperties.map((property) => (
-                <PropertyCard key={property.id} property={property} />
-              ))}
-            </div>
+          ) : result.data.length === 0 ? (
+            <EmptyState title={dict.search.noResults} text={dict.search.noResultsHint} />
           ) : (
-            <div className="text-center py-12 bg-white dark:bg-gray-800 rounded-lg shadow">
-              <svg className="mx-auto h-12 w-12 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-              <h3 className="mt-2 text-lg font-medium text-gray-900 dark:text-white">لا توجد نتائج</h3>
-              <p className="mt-1 text-gray-500 dark:text-gray-400">لم يتم العثور على عقارات تطابق معايير البحث.</p>
-              <div className="mt-6">
-                <Link href="/search" className="text-primary-600 hover:text-primary-500 font-medium">
-                  عرض جميع العقارات
-                </Link>
+            <>
+              <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+                {result.data.map((p) => <PropertyCard key={p.id} property={p} />)}
               </div>
-            </div>
+              {result.meta.totalPages > 1 && (
+                <nav className="mt-8 flex items-center justify-center gap-3" aria-label="pagination">
+                  <button type="button" className="btn-secondary" disabled={page <= 1} onClick={() => push({ ...applied, page: String(page - 1) })}>
+                    {dict.search.previous}
+                  </button>
+                  <span className="text-sm text-slate-600 dark:text-slate-400">
+                    {fmt(dict.search.pageOf, { page, total: result.meta.totalPages })}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    disabled={page >= result.meta.totalPages}
+                    onClick={() => push({ ...applied, page: String(page + 1) })}
+                  >
+                    {dict.search.next}
+                  </button>
+                </nav>
+              )}
+            </>
           )}
-        </div>
+        </section>
       </div>
     </div>
   );
 }
 
+export default function SearchPage() {
+  return (
+    <Suspense fallback={<PageLoader />}>
+      <SearchView />
+    </Suspense>
+  );
+}

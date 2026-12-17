@@ -1,13 +1,11 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
 generator client {
-  provider = "prisma-client-js"
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
 }
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
 }
 
 enum UserRole {
@@ -17,15 +15,15 @@ enum UserRole {
 }
 
 model User {
-  id        String     @id @default(uuid())
-  email     String     @unique
-  password  String
-  name      String
-  phone     String?
-  role      UserRole   @default(USER)
+  id         String     @id @default(uuid())
+  email      String     @unique
+  password   String
+  name       String
+  phone      String?
+  role       UserRole   @default(USER)
   properties Property[]
-  createdAt DateTime   @default(now())
-  updatedAt DateTime   @updatedAt
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
 }
 
 enum PropertyType {
@@ -45,43 +43,63 @@ enum PropertyStatus {
   PENDING
 }
 
+enum ListingPurpose {
+  SALE
+  RENT
+}
+
+enum Currency {
+  SYP
+  USD
+  EUR
+}
+
 model Property {
-  id          String           @id @default(uuid())
+  id          String            @id @default(uuid())
   title       String
   description String
+  purpose     ListingPurpose    @default(SALE)
   price       Float
+  currency    Currency          @default(USD)
   area        Float
   bedrooms    Int
   bathrooms   Int
   type        PropertyType
-  status      PropertyStatus   @default(AVAILABLE)
+  status      PropertyStatus    @default(AVAILABLE)
   address     String
   city        String
   country     String
   userId      String
-  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user        User              @relation(fields: [userId], references: [id], onDelete: Cascade)
   images      PropertyImage[]
   features    PropertyFeature[]
-  createdAt   DateTime         @default(now())
-  updatedAt   DateTime         @updatedAt
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  @@index([status, createdAt])
+  @@index([city])
+  @@index([userId])
 }
 
 model PropertyImage {
   id         String   @id @default(uuid())
   url        String
+  position   Int      @default(0)
   propertyId String
   property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
+
+  @@index([propertyId, position])
 }
 
 model Feature {
-  id          String           @id @default(uuid())
-  name        String           @unique
+  id          String            @id @default(uuid())
+  name        String            @unique
   description String?
   properties  PropertyFeature[]
-  createdAt   DateTime         @default(now())
-  updatedAt   DateTime         @updatedAt
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
 }
 
 model PropertyFeature {
@@ -92,4 +110,3 @@ model PropertyFeature {
 
   @@id([propertyId, featureId])
 }
-
