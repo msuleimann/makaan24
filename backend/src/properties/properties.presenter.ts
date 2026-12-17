@@ -58,7 +58,7 @@ export function presentPublic(p: ListingRow, storage: StorageService) {
     latApprox: p.latApprox,
     lngApprox: p.lngApprox,
     energy: p.energyCertificateType
-      ? { certificateType: p.energyCertificateType, value: p.energyValue, carrier: p.energyCarrier, class: p.energyClass }
+      ? { certificateType: p.energyCertificateType, value: p.energyValue, valueElectricity: p.energyValueElectricity, carrier: p.energyCarrier, class: p.energyClass }
       : null,
     features: p.features.map((f) => f.feature),
     images: p.images.map((i) => ({ id: i.id, url: storage.publicImageUrl(i.storageKey), width: i.width, height: i.height })),

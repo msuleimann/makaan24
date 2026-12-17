@@ -1,5 +1,5 @@
 import { createHmac, randomUUID } from 'crypto';
-import { bearer, cleanup, createApp, Ctx, publishedListing, staffUser, verifiedUser } from './helpers';
+import { bearer, cleanup, PASSWORD, createApp, Ctx, publishedListing, staffUser, verifiedUser } from './helpers';
 
 describe('Reports, appeals, messages, favorites, payments (e2e)', () => {
   let ctx: Ctx;
@@ -61,6 +61,23 @@ describe('Reports, appeals, messages, favorites, payments (e2e)', () => {
     const msg = await ctx.prisma.message.findFirstOrThrow({ where: { conversationId: c.body.id, senderId: buyer.id } });
     await ctx.http().post('/api/reports').set(bearer(third.token)).send({ targetType: 'MESSAGE', targetId: msg.id, category: 'spam', explanation: 'Ich kenne diese Nachricht nicht.', goodFaith: true }).expect(404);
     await ctx.http().post('/api/reports').set(bearer(seller.token)).send({ targetType: 'MESSAGE', targetId: msg.id, category: 'spam', explanation: 'Belästigende Nachricht erhalten.', goodFaith: true }).expect(201);
+  });
+
+  it('deleting an account keeps the conversation for the other person, without the deleted identity', async () => {
+    const seller = await verifiedUser(ctx, 'keepseller');
+    const buyer = await verifiedUser(ctx, 'keepbuyer');
+    const p = await publishedListing(ctx, seller.token);
+    const c = await ctx.http().post(`/api/properties/${p.id}/conversations`).set(bearer(buyer.token)).send({ body: 'Ist ein Stellplatz dabei?' }).expect(201);
+    await ctx.http().post(`/api/conversations/${c.body.id}/messages`).set(bearer(seller.token)).send({ body: 'Ja, in der Tiefgarage.' }).expect(201);
+    await ctx.http().post('/api/account/delete').set(bearer(buyer.token)).send({ password: PASSWORD }).expect(200);
+    const view = await ctx.http().get(`/api/conversations/${c.body.id}`).set(bearer(seller.token)).expect(200);
+    expect(view.body.otherDeleted).toBe(true);
+    expect(view.body.buyer).toBeNull();
+    expect(view.body.messages).toHaveLength(2);
+    expect(view.body.messages[0].senderId).toBeNull();
+    expect(JSON.stringify(view.body)).not.toContain(buyer.email);
+    const reply = await ctx.http().post(`/api/conversations/${c.body.id}/messages`).set(bearer(seller.token)).send({ body: 'Hallo?' }).expect(400);
+    expect(reply.body.code).toBe('PARTICIPANT_DELETED');
   });
 
   it('favorites and validated saved searches', async () => {

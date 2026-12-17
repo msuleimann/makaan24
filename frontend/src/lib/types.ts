@@ -10,6 +10,7 @@ export type ListingAction = 'submit' | 'pause' | 'resume' | 'markSold' | 'markRe
 
 export const PROPERTY_TYPES: PropertyType[] = ['APARTMENT', 'HOUSE', 'VILLA', 'OFFICE', 'LAND', 'COMMERCIAL', 'OTHER'];
 export const RESIDENTIAL_TYPES: PropertyType[] = ['APARTMENT', 'HOUSE', 'VILLA'];
+export const NON_RESIDENTIAL_TYPES: PropertyType[] = ['OFFICE', 'COMMERCIAL'];
 export const PURPOSES: Purpose[] = ['SALE', 'RENT'];
 export const CURRENCIES: Currency[] = ['EUR', 'USD', 'SYP'];
 export const COUNTRIES: CountryCode[] = ['DE', 'SY', 'OTHER'];
@@ -89,7 +90,7 @@ export interface Property {
   address: string | null;
   latApprox: number | null;
   lngApprox: number | null;
-  energy: null | { certificateType: EnergyCertificateType; value: number | null; carrier: string | null; class: string | null };
+  energy: null | { certificateType: EnergyCertificateType; value: number | null; valueElectricity?: number | null; carrier: string | null; class: string | null };
   features: { id: string; name: string }[];
   images: PropertyImage[];
   featured: boolean;
@@ -142,6 +143,7 @@ export interface PropertyInput {
   showPhone?: boolean;
   energyCertificateType?: EnergyCertificateType;
   energyValue?: number;
+  energyValueElectricity?: number;
   energyCarrier?: string;
   energyClass?: string;
   agencyId?: string;
@@ -168,15 +170,16 @@ export interface SearchParams {
 export interface ConversationSummary {
   id: string;
   property: { id: string; title: string; status: string };
-  buyer: { id: string; name: string };
-  seller: { id: string; name: string };
-  messages: { body: string; senderId: string; createdAt: string; readAt: string | null }[];
+  buyer: { id: string; name: string } | null;
+  seller: { id: string; name: string } | null;
+  messages: { body: string; senderId: string | null; createdAt: string; readAt: string | null }[];
   lastMessageAt: string;
 }
 
 export interface Conversation extends ConversationSummary {
   blockedByMe: boolean;
-  messages: { id: string; body: string; senderId: string; createdAt: string; readAt: string | null }[] & ConversationSummary['messages'];
+  otherDeleted?: boolean;
+  messages: { id: string; body: string; senderId: string | null; createdAt: string; readAt: string | null }[] & ConversationSummary['messages'];
 }
 
 export interface PublicConfig {

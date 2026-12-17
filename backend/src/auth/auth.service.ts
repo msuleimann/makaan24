@@ -16,11 +16,19 @@ import {
   UpdateProfileDto,
 } from './dto/auth.dto';
 import { MfaService } from './mfa.service';
+import { isWeakPassword } from './password-policy';
 import { PasswordService } from './password.service';
 import { isSuspended, SessionsService } from './sessions.service';
 import { TokensService } from './tokens.service';
 
 const GENERIC = { message: 'If the details are correct, we have sent you an email.' };
+
+/** Rejects common or guessable passwords with a stable error code the apps can translate. */
+function assertStrong(password: string, context?: { email?: string | null; name?: string | null }) {
+  if (isWeakPassword(password, context)) {
+    throw new BadRequestException({ message: 'This password is too common or too easy to guess', code: 'WEAK_PASSWORD' });
+  }
+}
 
 @Injectable()
 export class AuthService {
@@ -47,6 +55,7 @@ export class AuthService {
   /** Registration never reveals whether an email is already registered. */
   async register(dto: RegisterDto) {
     if (!dto.acceptTerms) throw new BadRequestException('Terms must be accepted');
+    assertStrong(dto.password, { email: dto.email, name: dto.name });
     const existing = await this.prisma.user.findUnique({ where: { email: dto.email }, select: { id: true } });
     if (existing) {
       await this.passwords.hash(dto.password); // keep timing similar
@@ -138,6 +147,7 @@ export class AuthService {
   }
 
   async resetPassword(dto: ResetPasswordDto) {
+    assertStrong(dto.password); // before consuming the token, so a rejected password does not burn the link
     const record = await this.tokens.consume(dto.token, 'PASSWORD_RESET');
     const user = await this.prisma.user.update({
       where: { id: record.userId },
@@ -151,6 +161,7 @@ export class AuthService {
   }
 
   async setupAccount(dto: SetupAccountDto) {
+    assertStrong(dto.password);
     const record = await this.tokens.consume(dto.token, 'ACCOUNT_SETUP');
     await this.prisma.user.update({
       where: { id: record.userId },
@@ -164,6 +175,7 @@ export class AuthService {
   async changePassword(userId: string, dto: ChangePasswordDto, userAgent?: string) {
     const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId } });
     if (!(await this.passwords.verify(user.password, dto.currentPassword)).ok) throw new BadRequestException('Current password is incorrect');
+    assertStrong(dto.password, { email: user.email, name: user.name });
     await this.prisma.user.update({ where: { id: userId }, data: { password: await this.passwords.hash(dto.password) } });
     await this.sessions.revokeAll(userId, 'password-changed');
     await this.mail.send(user.email, 'passwordChanged', user.locale, {});

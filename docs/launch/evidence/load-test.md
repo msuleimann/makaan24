@@ -18,3 +18,10 @@ Tool: autocannon 8.0.0. Machine: sandbox container (shared CPU). API: NestJS dev
 - errors 0, timeouts 0, 2xx 59, 4xx 37394, 5xx 0
 
 Interpretation: one client IP is limited to ~1 request/second on the search after the burst (HTTP 429) – the rate limiter works and the API stays fast while rejecting. The SSR page sustains ~130 req/s at p97.5 ≈ 220 ms on this machine; listing pages are cached for 5 minutes per listing (ISR), so real traffic mostly hits the cache. Not tested: raw API capacity without rate limiting, multi-node, real network latency, the production server size. Repeat on the staging server before public launch (see OPERATIONS.md).
+
+## Re-run after switching to a per-request CSP nonce (all web pages now rendered per request)
+
+- Home `/`: 129 req/s, p50 147 ms, p97.5 241 ms, p99 253 ms, 0 errors (was ~1 170 req/s as a static page)
+- SSR listing `/l/[id]`: 109 req/s, p50 177 ms, p97.5 242 ms, p99 267 ms, 0 errors
+
+Trade-off accepted: a strict CSP without `'unsafe-inline'` scripts needs a fresh nonce per response, so pages are no longer served from the static cache. ~100+ req/s on one small machine is far above the expected launch traffic; scale out the `web` container or add a CDN later if needed.

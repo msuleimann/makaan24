@@ -22,8 +22,8 @@
 	}
 
 	handle {
-		# Next.js needs inline scripts for hydration; everything else is locked to this origin.
-		header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; frame-src https://www.openstreetmap.org; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
+		# The Content-Security-Policy (with a fresh script nonce per request) is set by the Next.js
+		# middleware (frontend/src/middleware.web.ts); the API sets its own strict CSP.
 		header /_next/static/* Cache-Control "public, max-age=31536000, immutable"
 		header /sw.js Cache-Control "no-cache"
 		reverse_proxy web:3000

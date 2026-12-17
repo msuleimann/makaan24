@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next';
+import { headers } from 'next/headers';
 import AppShell from '@/components/AppShell';
 import './globals.css';
 
@@ -32,16 +33,16 @@ export const viewport: Viewport = {
   ],
 };
 
-// Applies saved language/theme before first paint to avoid a flash of the wrong direction or colors.
-const bootScript = `(function(){try{var l=localStorage.getItem('makaan24.locale')||(navigator.language||'').slice(0,2);
-if(['ar','de','en'].indexOf(l)<0)l='${process.env.NEXT_PUBLIC_DEFAULT_LOCALE || 'de'}';document.documentElement.lang=l;document.documentElement.dir=l==='ar'?'rtl':'ltr';
-var t=localStorage.getItem('makaan24.theme');if(t==='dark'||(!t&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark');}catch(e){}})();`;
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  // Web build: render per request so every response carries a fresh CSP nonce (see middleware.web.ts).
+  const nonce = process.env.NEXT_PUBLIC_BUILD_TARGET === 'web' ? ((await headers()).get('x-nonce') ?? undefined) : undefined;
   return (
-    <html lang="de" dir="ltr" suppressHydrationWarning>
+    <html lang="de" dir="ltr" data-default-locale={process.env.NEXT_PUBLIC_DEFAULT_LOCALE || 'de'} suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: bootScript }} />
+        {/* Applies saved language/theme before first paint; must be synchronous to avoid a flash (external file, allowed by the CSP nonce). */}
+        {/* eslint-disable-next-line @next/next/no-sync-scripts */}
+        <script src="/boot.js" nonce={nonce} />
       </head>
       <body>
         <AppShell>{children}</AppShell>

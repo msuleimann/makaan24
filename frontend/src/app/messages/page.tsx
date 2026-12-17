@@ -57,7 +57,8 @@ function Messages() {
   };
 
   if (!list || !user) return <PageLoader />;
-  const other = (c: ConversationSummary) => (c.buyer.id === user.id ? c.seller : c.buyer);
+  // The other party is null after they deleted their account.
+  const other = (c: ConversationSummary) => (c.buyer?.id === user.id ? c.seller : c.buyer) ?? { id: '', name: dict.messages.deletedUser };
   const lastOther = conv ? [...conv.messages].reverse().find((m) => m.senderId !== user.id) : undefined;
 
   return (
@@ -110,7 +111,7 @@ function Messages() {
                   })}
                   <div ref={end} />
                 </ol>
-                {conv.blockedByMe ? <p className="border-t border-slate-200 p-4 text-sm dark:border-slate-800">{dict.messages.blockedByMe}</p> : (
+                {conv.otherDeleted ? <p className="border-t border-slate-200 p-4 text-sm dark:border-slate-800">{dict.messages.otherDeleted}</p> : conv.blockedByMe ? <p className="border-t border-slate-200 p-4 text-sm dark:border-slate-800">{dict.messages.blockedByMe}</p> : (
                   <form onSubmit={send} className="flex gap-2 border-t border-slate-200 p-3 dark:border-slate-800">
                     {error && <span className="sr-only" role="alert">{error}</span>}
                     <label htmlFor="reply" className="sr-only">{dict.messages.placeholder}</label>

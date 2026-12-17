@@ -49,6 +49,7 @@ export default function ListingActions({ property, onChange, compact = false }: 
           commission: dict.listing2.commission,
           energyCertificateType: dict.listing2.energyType,
           energyValue: dict.listing2.energyValue,
+          energyValueElectricity: dict.listing2.energyValueElectricity,
           energyCarrier: dict.listing2.energyCarrier,
           constructionYear: dict.listing2.constructionYear,
         };

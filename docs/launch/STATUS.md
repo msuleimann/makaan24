@@ -9,4 +9,6 @@ Branch: `launch/hardening` (based on `29d1ae2`). Release: API 1.2.0.
 | 2 – frontend | in-memory access token, secure storage in app, account security (2FA QR, sessions), listing lifecycle UI, Germany fields, messages, favorites, saved searches, notifications, admin panel, agency, reports/appeals | ✅ |
 | 3 – compliance & launch | legal pages de/en/ar (Impressum from server config, privacy, terms, listing rules, accessibility, DSA, contact), placeholder gate, COMPLIANCE.md; SSR listing pages with canonical/JSON-LD/404, sitemap, robots (closed unless `SEO_INDEXING=true`), noindex for private pages; privacy-safe service worker; deep links; prod compose with Caddy (HSTS, CSP); dependency upgrades to 0 known vulns; CI; encrypted backup/restore scripts + test; load test; browser smoke + axe; docs | ✅ |
 
+| 5 – "100 %" polish | energy data for offices/commercial (heat + electricity, § 87 GEG/GModG); conversations survive account deletion (author anonymised); strict nonce-based CSP (no `'unsafe-inline'` scripts); `/.well-known/security.txt` + security contact topic; offline weak-password check; browser smoke test in CI with Mailpit | ✅ 28 unit + 40 e2e + 19 browser steps |
+
 Open (needs humans): see LAUNCH-DECISION.md and the question list in the final summary.

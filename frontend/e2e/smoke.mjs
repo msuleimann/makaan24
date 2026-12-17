@@ -1,7 +1,7 @@
 /**
  * Browser smoke test (Playwright, Chromium) against a running stack.
- *   BASE=http://localhost:3000 MAILBOX=/path/to/mails.jsonl node e2e/smoke.mjs
- * MAILBOX is a JSON-lines file written by a local SMTP sink (see docs/launch/TEST-EVIDENCE.md).
+ *   BASE=http://localhost:3000 MAILPIT=http://localhost:8025 node e2e/smoke.mjs      (Mailpit from docker-compose.dev.yml)
+ *   BASE=http://localhost:3000 MAILBOX=/path/to/mails.jsonl node e2e/smoke.mjs     (JSON-lines file of any SMTP sink)
  * Uses only synthetic accounts (…@e2e.local). Never point this at production.
  */
 import { readFileSync, mkdirSync } from 'node:fs';
@@ -12,6 +12,9 @@ const require = createRequire(import.meta.url);
 const { chromium, devices } = require('playwright');
 const BASE = process.env.BASE || 'http://localhost:3000';
 const MAILBOX = process.env.MAILBOX;
+const MAILPIT = process.env.MAILPIT;
+const API = process.env.API || BASE.replace(':3000', ':3001');
+if (!MAILBOX && !MAILPIT) throw new Error('Set MAILPIT (Mailpit URL) or MAILBOX (JSON-lines file)');
 const AXE = process.env.AXE_PATH || require.resolve('axe-core/axe.min.js');
 const SHOTS = process.env.SHOTS || 'e2e/screenshots';
 if (/makaan24\.(de|com)/.test(BASE)) throw new Error('Refusing to run against a production domain');
@@ -30,6 +33,18 @@ const step = async (name, fn) => {
   }
 };
 const mailFor = async (to, subjectPart) => {
+  if (MAILPIT) {
+    for (let i = 0; i < 40; i++) {
+      const list = await (await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:"${to}"`)}`)).json();
+      const hit = (list.messages || []).find((m) => !subjectPart || m.Subject.includes(subjectPart));
+      if (hit) {
+        const full = await (await fetch(`${MAILPIT}/api/v1/message/${hit.ID}`)).json();
+        return { to, subject: full.Subject, text: full.Text };
+      }
+      await new Promise((r) => setTimeout(r, 250));
+    }
+    throw new Error(`no mail for ${to}`);
+  }
   for (let i = 0; i < 40; i++) {
     let raw = '';
     try {
@@ -64,6 +79,10 @@ await setLocale(desk, 'de');
 const page = await desk.newPage();
 const consoleErrors = [];
 page.on('pageerror', (e) => consoleErrors.push(e.message));
+const cspViolations = [];
+page.on('console', (m) => {
+  if (m.type() === 'error' && /Content Security Policy|Refused to (execute|load|apply|connect|frame)/i.test(m.text())) cspViolations.push(m.text());
+});
 
 await step('home renders in German with skip link and legal footer', async () => {
   await page.goto(BASE + '/');
@@ -157,7 +176,7 @@ await step('a11y search', () => axe(page, 'search'));
 
 let publicId = '';
 await step('public listing page is server-rendered with JSON-LD', async () => {
-  const api = await page.request.get(`${BASE.replace(':3000', ':3001')}/api/properties?limit=1`);
+  const api = await page.request.get(`${API}/api/properties?limit=1`);
   publicId = (await api.json()).data[0].id;
   const html = await (await page.request.get(`${BASE}/l/${publicId}/`)).text();
   if (!html.includes('application/ld+json') || !html.includes('rel="canonical"')) throw new Error('SEO tags missing');
@@ -220,6 +239,16 @@ await step('mobile English: listing page', async () => {
   if ((await p.getAttribute('html', 'lang')) !== 'en') throw new Error('lang is not en');
   await p.screenshot({ path: `${SHOTS}/09-mobile-en.png` });
   await mob.close();
+});
+
+await step('strict CSP header with nonce and no CSP violations', async () => {
+  const r = await page.request.get(BASE + '/');
+  const csp = r.headers()['content-security-policy'] || '';
+  if (process.env.EXPECT_CSP !== '0') {
+    if (!/script-src[^;]*'nonce-/.test(csp)) throw new Error('no nonce-based script-src');
+    if (/script-src[^;]*'unsafe-inline'/.test(csp)) throw new Error("script-src still allows 'unsafe-inline'");
+  }
+  if (cspViolations.length) throw new Error(cspViolations.slice(0, 2).join(' | '));
 });
 
 await step('no uncaught page errors', async () => {

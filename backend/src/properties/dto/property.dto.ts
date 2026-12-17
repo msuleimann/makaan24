@@ -120,6 +120,9 @@ export class CreatePropertyDto {
   @ApiPropertyOptional({ description: 'kWh/(m²·a)' }) @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 1 }) @Min(0) @Max(2000)
   energyValue?: number;
 
+  @ApiPropertyOptional({ description: 'Non-residential buildings: final energy for electricity, kWh/(m²·a)' }) @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 1 }) @Min(0) @Max(2000)
+  energyValueElectricity?: number;
+
   @ApiPropertyOptional() @IsOptional() @Transform(trim) @IsString() @MaxLength(60)
   energyCarrier?: string;
 

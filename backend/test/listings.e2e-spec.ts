@@ -30,6 +30,16 @@ describe('Listings, privacy & images (e2e)', () => {
     expect(submit.body.missing).toEqual(expect.arrayContaining(['images', 'serviceCharges', 'energyCertificateType']));
   });
 
+  it('non-residential German listings need heat and electricity values separately (§ 87 GEG/GModG)', async () => {
+    const office = { ...listingDE, type: 'OFFICE', purpose: 'RENT', energyCertificateType: 'DEMAND', energyValue: 95, energyCarrier: 'Gas', constructionYear: undefined, energyClass: undefined };
+    const res = await ctx.http().post('/api/properties').set(bearer(owner.token)).send(office).expect(201);
+    const submit = await ctx.http().post(`/api/properties/${res.body.id}/status`).set(bearer(owner.token)).send({ action: 'submit' }).expect(400);
+    expect(submit.body.missing).toContain('energyValueElectricity');
+    expect(submit.body.missing).not.toContain('constructionYear');
+    const upd = await ctx.http().patch(`/api/properties/${res.body.id}`).set(bearer(owner.token)).send({ energyValueElectricity: 41.5 }).expect(200);
+    expect(upd.body.energy).toMatchObject({ value: 95, valueElectricity: 41.5, certificateType: 'DEMAND' });
+  });
+
   it('public responses never expose email, private phone or exact address', async () => {
     const p = await publishedListing(ctx, owner.token);
     expect(p.status).toBe('PUBLISHED');

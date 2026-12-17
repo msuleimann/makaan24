@@ -66,9 +66,16 @@ export class MessagesService {
     return this.get(user.id, conversation.id);
   }
 
+  /** The other participant, or a clear error if they deleted their account. */
+  private otherOf(c: { buyerId: string | null; sellerId: string | null }, userId: string): string {
+    const other = c.buyerId === userId ? c.sellerId : c.buyerId;
+    if (!other) throw new BadRequestException({ message: 'The other person has deleted their account', code: 'PARTICIPANT_DELETED' });
+    return other;
+  }
+
   async reply(user: AuthUser, conversationId: string, body: string) {
     const c = await this.loadParticipant(user.id, conversationId);
-    const other = c.buyerId === user.id ? c.sellerId : c.buyerId;
+    const other = this.otherOf(c, user.id);
     await this.assertNotBlocked(user.id, other);
     await this.assertRate(user.id);
     await this.post(c.id, user.id, other, body);
@@ -119,13 +126,13 @@ export class MessagesService {
       },
     });
     const otherId = c.buyerId === userId ? c.sellerId : c.buyerId;
-    const blocked = await this.prisma.userBlock.count({ where: { blockerId: userId, blockedId: otherId } });
-    return { ...c, blockedByMe: blocked > 0 };
+    const blocked = otherId ? await this.prisma.userBlock.count({ where: { blockerId: userId, blockedId: otherId } }) : 0;
+    return { ...c, blockedByMe: blocked > 0, otherDeleted: !otherId };
   }
 
   async block(userId: string, conversationId: string) {
     const c = await this.loadParticipant(userId, conversationId);
-    const other = c.buyerId === userId ? c.sellerId : c.buyerId;
+    const other = this.otherOf(c, userId);
     await this.prisma.userBlock.upsert({ where: { blockerId_blockedId: { blockerId: userId, blockedId: other } }, create: { blockerId: userId, blockedId: other }, update: {} });
     await this.audit.log({ actorId: userId, action: 'messages.user_blocked', targetType: 'user', targetId: other });
     return { blocked: true };
@@ -133,7 +140,7 @@ export class MessagesService {
 
   async unblock(userId: string, conversationId: string) {
     const c = await this.loadParticipant(userId, conversationId);
-    const other = c.buyerId === userId ? c.sellerId : c.buyerId;
+    const other = this.otherOf(c, userId);
     await this.prisma.userBlock.deleteMany({ where: { blockerId: userId, blockedId: other } });
     return { blocked: false };
   }

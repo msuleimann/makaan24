@@ -15,6 +15,7 @@
 ✔ anonymous report returns a tracking code
 ✔ mobile Arabic: RTL layout, no horizontal scroll
 ✔ mobile English: listing page
+✔ strict CSP header with nonce and no CSP violations
 ✔ no uncaught page errors
 
-18/18 passed
+19/19 passed

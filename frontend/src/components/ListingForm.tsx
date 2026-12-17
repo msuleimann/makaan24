@@ -13,7 +13,7 @@ import {
   ENERGY_TYPES,
   PROPERTY_TYPES,
   PURPOSES,
-  RESIDENTIAL_TYPES,
+  RESIDENTIAL_TYPES, NON_RESIDENTIAL_TYPES,
   type CountryCode,
   type Property,
   type PropertyInput,
@@ -31,7 +31,7 @@ interface FormState {
   area: Num; rooms: Num; bedrooms: Num; bathrooms: Num; constructionYear: Num; type: PropertyInput['type'];
   countryCode: CountryCode; country: string; city: string; district: string; postalCode: string; address: string;
   showExactAddress: boolean; showPhone: boolean;
-  energyCertificateType: string; energyValue: Num; energyCarrier: string; energyClass: string;
+  energyCertificateType: string; energyValue: Num; energyValueElectricity: Num; energyCarrier: string; energyClass: string;
   agencyId: string; featureIds: string[];
 }
 
@@ -48,7 +48,7 @@ function initial(p: Property | undefined, locale: string): FormState {
     type: p?.type ?? 'APARTMENT', countryCode: country, country: p?.country ?? COUNTRY_NAMES[country],
     city: p?.city ?? '', district: p?.district ?? '', postalCode: p?.postalCode ?? '', address: p?.address ?? '',
     showExactAddress: p?.showExactAddress ?? false, showPhone: p?.showPhone ?? false,
-    energyCertificateType: p?.energy?.certificateType ?? '', energyValue: s(p?.energy?.value), energyCarrier: p?.energy?.carrier ?? '', energyClass: p?.energy?.class ?? '',
+    energyCertificateType: p?.energy?.certificateType ?? '', energyValue: s(p?.energy?.value), energyValueElectricity: s(p?.energy?.valueElectricity), energyCarrier: p?.energy?.carrier ?? '', energyClass: p?.energy?.class ?? '',
     agencyId: p?.agencyId ?? '', featureIds: p?.features.map((f) => f.id) ?? [],
   };
 }
@@ -124,6 +124,8 @@ export default function ListingForm({ property, onSaved }: { property?: Property
   const de = form.countryCode === 'DE';
   const rent = form.purpose === 'RENT';
   const residential = RESIDENTIAL_TYPES.includes(form.type);
+  const nonResidential = NON_RESIDENTIAL_TYPES.includes(form.type);
+  const building = residential || nonResidential;
   const energyWithValues = form.energyCertificateType === 'DEMAND' || form.energyCertificateType === 'CONSUMPTION';
 
   const validate = () => {
@@ -157,6 +159,7 @@ export default function ListingForm({ property, onSaved }: { property?: Property
     num('heatingCosts', { required: false });
     num('deposit', { required: false });
     num('energyValue', { required: false });
+    num('energyValueElectricity', { required: false });
     if (form.postalCode && !/^[A-Za-z0-9 -]{3,10}$/.test(form.postalCode)) e.postalCode = dict.form.invalidNumber;
     setErrors(e);
     return Object.keys(e).length === 0;
@@ -188,10 +191,11 @@ export default function ListingForm({ property, onSaved }: { property?: Property
     address: form.address.trim(),
     showExactAddress: form.showExactAddress,
     showPhone: form.showPhone,
-    energyCertificateType: (de && residential && form.energyCertificateType ? form.energyCertificateType : undefined) as PropertyInput['energyCertificateType'],
-    energyValue: de && energyWithValues ? toNum(form.energyValue) : undefined,
-    energyCarrier: de && energyWithValues && form.energyCarrier.trim() ? form.energyCarrier.trim() : undefined,
-    energyClass: de && energyWithValues && form.energyClass ? form.energyClass : undefined,
+    energyCertificateType: (de && building && form.energyCertificateType ? form.energyCertificateType : undefined) as PropertyInput['energyCertificateType'],
+    energyValue: de && building && energyWithValues ? toNum(form.energyValue) : undefined,
+    energyValueElectricity: de && nonResidential && energyWithValues ? toNum(form.energyValueElectricity) : undefined,
+    energyCarrier: de && building && energyWithValues && form.energyCarrier.trim() ? form.energyCarrier.trim() : undefined,
+    energyClass: de && residential && energyWithValues && form.energyClass ? form.energyClass : undefined,
     agencyId: form.agencyId || undefined,
     featureIds: form.featureIds,
   });
@@ -401,8 +405,8 @@ export default function ListingForm({ property, onSaved }: { property?: Property
         )}
       </Section>
 
-      {de && residential && (
-        <Section title={dict.listing2.energyTitle} hint={dict.listing2.energyHint}>
+      {de && building && (
+        <Section title={dict.listing2.energyTitle} hint={nonResidential ? dict.listing2.energyHintNonResidential : dict.listing2.energyHint}>
           <div>
             <label className="label" htmlFor="f-energyCertificateType">{dict.listing2.energyType}</label>
             <select className="input" {...field('energyCertificateType')} value={form.energyCertificateType} onChange={set('energyCertificateType')}>
@@ -413,22 +417,29 @@ export default function ListingForm({ property, onSaved }: { property?: Property
           {energyWithValues && (
             <div className="grid gap-4 sm:grid-cols-3">
               <div>
-                <label className="label" htmlFor="f-energyValue">{dict.listing2.energyValue}</label>
+                <label className="label" htmlFor="f-energyValue">{nonResidential ? dict.listing2.energyValueHeat : dict.listing2.energyValue}</label>
                 <input className="input" {...field('energyValue')} inputMode="decimal" value={form.energyValue} onChange={set('energyValue')} dir="ltr" />
                 {err('energyValue')}
               </div>
+              {nonResidential && (
+                <div>
+                  <label className="label" htmlFor="f-energyValueElectricity">{dict.listing2.energyValueElectricity}</label>
+                  <input className="input" {...field('energyValueElectricity')} inputMode="decimal" value={form.energyValueElectricity} onChange={set('energyValueElectricity')} dir="ltr" />
+                  {err('energyValueElectricity')}
+                </div>
+              )}
               <div>
                 <label className="label" htmlFor="f-energyCarrier">{dict.listing2.energyCarrier}</label>
                 <input className="input" {...field('energyCarrier')} maxLength={60} value={form.energyCarrier} onChange={set('energyCarrier')} />
               </div>
-              <div>
+              {residential && <div>
                 <label className="label" htmlFor="f-energyClass">{dict.listing2.energyClass}{opt}</label>
                 <select className="input" {...field('energyClass')} value={form.energyClass} onChange={set('energyClass')}>
                   <option value="">—</option>
                   {ENERGY_CLASSES.map((c) => <option key={c} value={c}>{c}</option>)}
                 </select>
                 <p className="hint">{dict.listing2.energyClassHint}</p>
-              </div>
+              </div>}
             </div>
           )}
         </Section>

@@ -211,7 +211,8 @@ export default function PropertyView({ initial }: { initial: Property }) {
               <h2 id="energy" className="mb-4 text-lg font-bold">{dict.listing2.energyTitle}</h2>
               <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3">
                 <Row label={dict.listing2.energyType} value={dict.listing2.energyTypes[property.energy.certificateType]} />
-                <Row label={dict.listing2.energyValue} value={property.energy.value !== null ? formatNumber(property.energy.value, locale) : null} />
+                <Row label={property.energy.valueElectricity != null ? dict.listing2.energyValueHeat : dict.listing2.energyValue} value={property.energy.value !== null ? formatNumber(property.energy.value, locale) : null} />
+                {property.energy.valueElectricity != null && <Row label={dict.listing2.energyValueElectricity} value={formatNumber(property.energy.valueElectricity, locale)} />}
                 <Row label={dict.listing2.energyCarrier} value={property.energy.carrier} />
                 <Row label={dict.listing2.energyClass} value={property.energy.class} />
                 <Row label={dict.listing2.constructionYear} value={property.constructionYear ? String(property.constructionYear) : null} />

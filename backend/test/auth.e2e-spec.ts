@@ -25,6 +25,8 @@ describe('Authentication & account security (e2e)', () => {
     expect(await ctx.prisma.user.count({ where: { email } })).toBe(1);
     await ctx.http().post('/api/auth/register').send({ ...body, email: `x-${email}`, acceptTerms: false }).expect(400);
     await ctx.http().post('/api/auth/register').send({ ...body, email: `y-${email}`, password: 'short1' }).expect(400);
+    const weak = await ctx.http().post('/api/auth/register').send({ ...body, email: `w-${email}`, password: 'Password2026!' }).expect(400);
+    expect(weak.body.code).toBe('WEAK_PASSWORD');
     await ctx.http().post('/api/auth/register').send({ ...body, email: `z-${email}`, role: 'ADMIN' }).expect(400);
   });
 

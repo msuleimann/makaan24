@@ -11,6 +11,8 @@ export function errorMessage(err: unknown, dict: Dictionary): string {
     if (err.code === 'CURRENCY_REQUIRED') return dict.search2.currencyRequired;
     if (err.code === 'QUOTA_EXCEEDED') return dict.listing2.quotaExceeded;
     if (err.code === 'BLOCKED') return dict.messages.blocked;
+    if (err.code === 'WEAK_PASSWORD') return dict.auth2.weakPassword;
+    if (err.code === 'PARTICIPANT_DELETED') return dict.messages.otherDeleted;
     if (err.status === 401 && /invalid email or password/i.test(err.message)) return dict.auth.invalidCredentials;
     if (err.status === 401 && /invalid code/i.test(err.message)) return dict.auth2.invalidCode;
     if (err.status === 400 && /invalid or expired link/i.test(err.message)) return dict.auth2.linkInvalid;

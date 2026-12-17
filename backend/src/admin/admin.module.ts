@@ -187,6 +187,7 @@ export class AdminService {
       affectedUserId = p.userId;
     } else if (dto.action === 'suspend_user') {
       const userId = report.targetType === 'USER' ? report.targetId : report.targetType === 'LISTING' ? (await this.prisma.property.findUniqueOrThrow({ where: { id: report.targetId } })).userId : (await this.prisma.message.findUniqueOrThrow({ where: { id: report.targetId } })).senderId;
+      if (!userId) throw new BadRequestException('The author of this message has deleted their account');
       await this.setUserStatus(actor, userId, { status: 'SUSPENDED', reason: dto.reason, until: new Date(Date.now() + 14 * 86_400_000).toISOString() });
       affectedUserId = userId;
     } else if (dto.action === 'delete_message') {

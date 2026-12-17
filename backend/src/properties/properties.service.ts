@@ -22,6 +22,8 @@ import { CreatePropertyDto, ListingAction, PropertyQueryDto, UpdatePropertyDto }
 import { LISTING_INCLUDE, ListingRow, presentPrivate, presentPublic } from './properties.presenter';
 
 const RESIDENTIAL: PropertyType[] = ['APARTMENT', 'HOUSE', 'VILLA'];
+/** Non-residential buildings: § 87 GEG/GModG requires heat and electricity values separately. */
+const NON_RESIDENTIAL: PropertyType[] = ['OFFICE', 'COMMERCIAL'];
 const ORDER_BY: Record<string, Prisma.PropertyOrderByWithRelationInput> = {
   newest: { publishedAt: 'desc' },
   oldest: { publishedAt: 'asc' },
@@ -402,6 +404,13 @@ export class PropertiesService implements OnModuleInit, OnModuleDestroy {
           if (p.energyValue == null) missing.push('energyValue');
           if (!p.energyCarrier) missing.push('energyCarrier');
           if (!p.constructionYear) missing.push('constructionYear');
+        }
+      } else if (NON_RESIDENTIAL.includes(p.type)) {
+        if (!p.energyCertificateType) missing.push('energyCertificateType');
+        if (p.energyCertificateType === 'DEMAND' || p.energyCertificateType === 'CONSUMPTION') {
+          if (p.energyValue == null) missing.push('energyValue');
+          if (p.energyValueElectricity == null) missing.push('energyValueElectricity');
+          if (!p.energyCarrier) missing.push('energyCarrier');
         }
       }
     }
