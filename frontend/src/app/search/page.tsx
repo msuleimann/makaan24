@@ -208,15 +208,15 @@ function SearchView() {
               >
                 {SORT_OPTIONS.map((s) => <option key={s} value={s}>{dict.search.sortOptions[s]}</option>)}
               </select>
-              <button type="button" className="btn-ghost shrink-0 !px-3" onClick={() => go(applied, !showMap, true)} aria-pressed={showMap}>
+              <button type="button" className="btn-ghost min-w-[44px] shrink-0 !px-3" onClick={() => go(applied, !showMap, true)} aria-pressed={showMap}>
                 {showMap ? <FiList className="h-4 w-4" aria-hidden /> : <FiMap className="h-4 w-4" aria-hidden />}
                 <span className="sr-only sm:not-sr-only">{showMap ? t.map.hide : t.map.show}</span>
               </button>
-              <button type="button" className="btn-ghost shrink-0 !px-3" onClick={share}>
+              <button type="button" className="btn-ghost min-w-[44px] shrink-0 !px-3" onClick={share}>
                 <FiShare2 className="h-4 w-4" aria-hidden />
                 <span className="sr-only xl:not-sr-only">{t.results.shareSearch}</span>
               </button>
-              <button type="button" className="btn-ghost shrink-0 !px-3" onClick={() => (user ? setSaveOpen(true) : router.push(`/login/?next=${encodeURIComponent(`/search/?${query}`)}`))}>
+              <button type="button" className="btn-ghost min-w-[44px] shrink-0 !px-3" onClick={() => (user ? setSaveOpen(true) : router.push(`/login/?next=${encodeURIComponent(`/search/?${query}`)}`))}>
                 <FiBookmark className="h-4 w-4" aria-hidden />
                 <span className="sr-only xl:not-sr-only">{t.results.saveSearch}</span>
               </button>
@@ -227,7 +227,7 @@ function SearchView() {
             <ul className="mt-4 flex flex-wrap gap-2" aria-label={t.filters.title}>
               {chips.map((c) => (
                 <li key={c.key}>
-                  <button type="button" className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3 text-sm text-slate-800 hover:border-slate-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100" onClick={() => remove(c.keys)} aria-label={fmt(t.results.removeFilter, { name: c.label })}>
+                  <button type="button" className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3 text-sm text-slate-800 hover:border-slate-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100" onClick={() => remove(c.keys)} aria-label={fmt(t.results.removeFilter, { name: c.label })}>
                     <span className="num">{c.label}</span>
                     <FiX className="h-3.5 w-3.5" aria-hidden />
                   </button>

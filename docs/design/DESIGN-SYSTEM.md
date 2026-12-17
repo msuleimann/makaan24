@@ -43,7 +43,7 @@ rules, 0 serious/critical findings on home, search and detail at 360/390/768/144
 ## Spacing, shape, states
 
 - Radii: 8 / 10 / 12 / 16 px; controls 10 px. Arched top only on media.
-- Touch targets ≥ 44 px for primary actions (buttons, inputs, save button, nav).
+- Touch targets ≥ 44 × 44 px for every control, link outside running text, select and chip (checked by `e2e/targets.mjs` on 7 pages, ar + de, 390 px).
 - Focus: 2 px brand ring with offset, visible in both themes. Motion respects `prefers-reduced-motion`.
 
 ## Markets, places, languages, currencies (kept separate)
@@ -62,6 +62,17 @@ so it opens the same results in any language.
 Adding a country: market entry in `backend/src/places/markets.ts` (+ `frontend/src/lib/market.ts`), places in
 `places.data.ts`, `CountryCode` enum value + migration, legal fields, tests. Keep `enabled: false` until all of it is tested.
 
+## Discovery (batch 3)
+
+| Feature | How it stays honest |
+|---|---|
+| Map search | Opt-in (`?view=map`, Leaflet loaded on demand). Markers: rounded own position, else district centre, else city centre (`places.centres.ts`); never an address. The list below always shows the same results as text. "Search this area" adds a removable `bbox` filter, applied identically to list and map by the API. |
+| Comparison | Up to 3 listings, kept on the device. Each price in its own currency; with mixed currencies a note says nothing is ranked across them. |
+| Price history | Only changes recorded after first publication (`PriceChange`), exactly as edited. Hidden when there are none. |
+| Advertiser numbers | Aggregated counts for own/agency listings (views per day, saves, new conversations). Nobody is identified. |
+| Alerts | Mail links open the saved filters; "stop alerts" is a signed per-search link that acts only after a click (plus RFC 8058 one-click header). |
+| Data saver | Footer switch (default from the browser's Save-Data). Cards and gallery use 480 px copies, gallery loads further photos on request, map stays opt-in. Image copies (480/960 px) are generated once per photo by the API. |
+
 ## Performance (lab, same conditions before/after)
 
 Returning Arabic-speaking visitor, 390×844 phone, CPU 4× slower, 150 ms RTT, 1.6 Mbit/s, cold cache, median of 3
@@ -72,6 +83,10 @@ Returning Arabic-speaking visitor, 390×844 phone, CPU 4× slower, 150 ms RTT, 1
 | Home | 560 ms / 2400 ms / 0.193 | 596 ms / 2456 ms / 0.000 | 439 → 434 KB |
 | Search | 540 ms / 2464 ms / 0.015 | 568 ms / 2724 ms / 0.001 | 439 → 449 KB |
 | Detail | 608 ms / 608 ms / 0.388 | 636 ms / 636 ms / 0.013 | 402 → 446 KB |
+
+After batch 3 (same settings, median of 5): home 640 / 2560 / 0.002 (444 KB), search 584 / 2924 / 0.000 (461 KB),
+detail 752 / 752 / 0.013 (464 KB). Search LCP is ~200 ms later than after batch 1 (more UI on the page: comparison,
+map toggle, data saver); still well within "good" CLS, but worth watching on real devices.
 
 Layout shift is essentially gone. Pages are now rendered per request (strict CSP nonce), which costs a few ms of FCP.
 Not measured: real devices, real Syrian/European networks.

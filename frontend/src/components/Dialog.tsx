@@ -25,7 +25,7 @@ export default function Dialog({ open, onClose, title, children }: { open: boole
     >
       <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 dark:border-slate-800">
         <h2 id="dialog-title" className="text-lg font-bold">{title}</h2>
-        <button type="button" className="btn-ghost !min-h-[36px] !px-2" onClick={onClose} aria-label={dict.common.close}>
+        <button type="button" className="btn-ghost !min-h-[44px] !px-2" onClick={onClose} aria-label={dict.common.close}>
           <FiX className="h-5 w-5" aria-hidden />
         </button>
       </div>

@@ -155,12 +155,12 @@ export default function PropertyView({ initial }: { initial: Property }) {
     <div className="container-page pb-40 pt-4 sm:pt-6 md:pb-12">
       <div className="mb-4 flex items-center justify-between gap-3">
         {fromSearch ? (
-          <button type="button" className="link text-sm" onClick={() => router.back()}>{t.back}</button>
+          <button type="button" className="link inline-flex min-h-[44px] items-center text-sm" onClick={() => router.back()}>{t.back}</button>
         ) : (
-          <Link href="/search/" className="link text-sm">{t.back}</Link>
+          <Link href="/search/" className="link inline-flex min-h-[44px] items-center text-sm">{t.back}</Link>
         )}
         <div className="flex gap-1">
-          <button type="button" onClick={share} className="btn-ghost !min-h-[40px] !px-3 text-sm"><FiShare2 className="h-4 w-4" aria-hidden /> {copied ? dict.property.linkCopied : dict.property.share}</button>
+          <button type="button" onClick={share} className="btn-ghost !min-h-[44px] !px-3 text-sm"><FiShare2 className="h-4 w-4" aria-hidden /> {copied ? dict.property.linkCopied : dict.property.share}</button>
         </div>
       </div>
 
@@ -169,7 +169,7 @@ export default function PropertyView({ initial }: { initial: Property }) {
           <span>
             <strong>{dict.statuses[property.status]}</strong>: {fmt(dict.listing2.statusHelp[property.status] ?? '', { reason: property.statusReason ?? '' })}
           </span>
-          {property.canEdit && <Link href={`/listings/edit/?id=${property.id}`} className="btn-primary !min-h-[40px] !py-1.5"><FiEdit2 className="h-4 w-4" aria-hidden /> {dict.listing2.editListing}</Link>}
+          {property.canEdit && <Link href={`/listings/edit/?id=${property.id}`} className="btn-primary !min-h-[44px] !py-1.5"><FiEdit2 className="h-4 w-4" aria-hidden /> {dict.listing2.editListing}</Link>}
         </div>
       )}
       {property.isDemo && <p className="mb-4 rounded-xl bg-warning-50 px-4 py-3 text-sm text-warning-600 dark:bg-slate-900 dark:text-warning-300">{t.demoNotice}</p>}
@@ -273,7 +273,7 @@ export default function PropertyView({ initial }: { initial: Property }) {
           </section>
 
           <p className="mt-8">
-            <button type="button" onClick={() => setReportOpen(true)} className="link inline-flex items-center gap-1.5 text-sm"><FiFlag className="h-4 w-4" aria-hidden /> {t.report}</button>
+            <button type="button" onClick={() => setReportOpen(true)} className="link inline-flex min-h-[44px] items-center gap-1.5 text-sm"><FiFlag className="h-4 w-4" aria-hidden /> {t.report}</button>
           </p>
         </article>
 

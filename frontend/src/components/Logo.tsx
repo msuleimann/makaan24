@@ -23,7 +23,7 @@ export function Mark({ className = 'h-8 w-auto', mono = false }: { className?: s
 /** Mark + wordmark. The wordmark is the app name of the current language (مكان24 / Makaan24). */
 export default function Logo({ label }: { label: string }) {
   return (
-    <Link href="/" className="flex shrink-0 items-center gap-2 rounded-lg" aria-label={label}>
+    <Link href="/" className="flex min-h-[44px] shrink-0 items-center gap-2 rounded-lg" aria-label={label}>
       <Mark className="h-8 w-auto" />
       <span className="text-lg font-semibold tracking-tight text-brand-600 dark:text-brand-300" aria-hidden>
         {label}

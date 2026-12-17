@@ -122,7 +122,7 @@ export default function AuthForm({ mode }: { mode: 'login' | 'register' }) {
         <div>
           <div className="flex items-center justify-between">
             <label className="label" htmlFor="password">{dict.auth.password}</label>
-            {isLogin && <Link href="/forgot-password/" className="mb-1.5 text-xs font-semibold text-brand-600 hover:underline dark:text-brand-400">{dict.auth2.forgotLink}</Link>}
+            {isLogin && <Link href="/forgot-password/" className="inline-flex min-h-[44px] items-center text-xs font-semibold text-brand-600 hover:underline dark:text-brand-400">{dict.auth2.forgotLink}</Link>}
           </div>
           <input id="password" type="password" className="input" required minLength={isLogin ? 1 : 10} maxLength={128} autoComplete={isLogin ? 'current-password' : 'new-password'} dir="ltr" value={form.password} onChange={set('password')} aria-describedby={isLogin ? undefined : 'pw-hint'} />
           {!isLogin && <p id="pw-hint" className="hint">{dict.auth.passwordHint}</p>}

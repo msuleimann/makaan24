@@ -131,28 +131,25 @@ await step('a11y listing form', async () => {
 });
 
 await step('create German rental listing with required legal fields + photo', async () => {
-  await page.selectOption('#f-countryCode', 'DE');
-  await page.selectOption('#f-type', 'APARTMENT');
+  // The form is a wizard of short steps: fill what each step shows, then "Weiter", finally save.
+  const selects = { '#f-countryCode': 'DE', '#f-type': 'APARTMENT', '#f-energyCertificateType': 'CONSUMPTION' };
+  const fields = {
+    '#f-title': `Helle Wohnung am Park ${stamp.replace(/\d/g, '')}`,
+    '#f-description': 'Ruhige Zweizimmerwohnung mit Balkon, Einbauküche und Kellerabteil, nahe Straßenbahn und Einkaufsmöglichkeiten.',
+    '#f-price': '780', '#f-serviceCharges': '180', '#f-deposit': '2340', '#f-area': '64', '#f-rooms': '2', '#f-bedrooms': '1', '#f-bathrooms': '1',
+    '#f-constructionYear': '1995', '#f-energyValue': '112', '#f-energyCarrier': 'Fernwärme', '#f-postalCode': '66111', '#f-city': 'Saarbrücken', '#f-address': 'Musterweg 1',
+  };
   const purpose = page.locator('input[name=purpose][value=RENT], button[data-purpose=RENT]');
-  if (await purpose.count()) await purpose.first().click();
-  await page.fill('#f-title', `Helle Wohnung am Park ${stamp.replace(/\d/g, '')}`);
-  await page.fill('#f-description', 'Ruhige Zweizimmerwohnung mit Balkon, Einbauküche und Kellerabteil, nahe Straßenbahn und Einkaufsmöglichkeiten.');
-  await page.fill('#f-price', '780');
-  if (await page.locator('#f-serviceCharges').count()) await page.fill('#f-serviceCharges', '180');
-  if (await page.locator('#f-deposit').count()) await page.fill('#f-deposit', '2340');
-  await page.fill('#f-area', '64');
-  if (await page.locator('#f-rooms').count()) await page.fill('#f-rooms', '2');
-  await page.fill('#f-bedrooms', '1');
-  await page.fill('#f-bathrooms', '1');
-  await page.fill('#f-constructionYear', '1995');
-  await page.selectOption('#f-energyCertificateType', 'CONSUMPTION');
-  await page.fill('#f-energyValue', '112');
-  await page.fill('#f-energyCarrier', 'Fernwärme');
-  await page.fill('#f-postalCode', '66111');
-  await page.fill('#f-city', 'Saarbrücken');
-  await page.fill('#f-address', 'Musterweg 1');
-  await page.screenshot({ path: `${SHOTS}/03-listing-form.png`, fullPage: true });
-  await page.click('form button[type=submit]');
+  for (let i = 0; i < 8; i++) {
+    for (const [sel, v] of Object.entries(selects)) if (await page.locator(sel).isVisible().catch(() => false)) await page.selectOption(sel, v);
+    if (await purpose.first().isVisible().catch(() => false)) await purpose.first().click();
+    for (const [sel, v] of Object.entries(fields)) if (await page.locator(sel).isVisible().catch(() => false)) await page.fill(sel, v);
+    const next = page.getByRole('button', { name: 'Weiter', exact: true });
+    if (await next.isVisible().catch(() => false)) { await next.click(); continue; }
+    await page.screenshot({ path: `${SHOTS}/03-listing-form.png`, fullPage: true });
+    await page.click('form button[type=submit]');
+    break;
+  }
   await page.waitForURL(/\/listings\/edit\/\?id=/, { timeout: 15000 });
   listingId = new URL(page.url()).searchParams.get('id');
   await page.setInputFiles('input[type=file]', 'e2e/fixtures/flat.jpg');

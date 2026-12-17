@@ -84,7 +84,7 @@ export default function Header() {
         <div className="flex items-center gap-1.5 sm:gap-2">
           <MarketSelect className="max-w-[9.5rem]" />
           <LanguageSwitcher compact />
-          <button type="button" onClick={toggle} className="btn-ghost hidden !min-h-[40px] !px-2.5 sm:inline-flex" aria-label={dict.nav.darkMode} aria-pressed={dark}>
+          <button type="button" onClick={toggle} className="btn-ghost hidden !min-h-[44px] min-w-[44px] !px-2.5 sm:inline-flex" aria-label={dict.nav.darkMode} aria-pressed={dark}>
             {dark ? <FiSun className="h-5 w-5" aria-hidden /> : <FiMoon className="h-5 w-5" aria-hidden />}
           </button>
           <Link href="/listings/new/" className="btn-primary hidden sm:inline-flex">

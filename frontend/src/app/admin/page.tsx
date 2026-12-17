@@ -143,8 +143,8 @@ function Admin() {
                 <p className="line-clamp-3 text-sm text-slate-700 dark:text-slate-300" dir="auto">{p.description}</p>
                 {!!p.reviewFlags?.length && <p className="text-sm"><strong>{dict.admin.flags}:</strong> {p.reviewFlags.map((f) => dict.admin.flagNames[f] ?? f).join(', ')}</p>}
                 <div className="flex gap-2">
-                  <button type="button" className="btn-primary !min-h-[36px] !py-1.5" onClick={() => act(() => api.admin.moderate(p.id, 'approve'))}>{dict.admin.approve}</button>
-                  <button type="button" className="btn-secondary !min-h-[36px] !py-1.5" onClick={() => confirm(dict.admin.reject, (r) => api.admin.moderate(p.id, 'reject', r))}>{dict.admin.reject}</button>
+                  <button type="button" className="btn-primary !min-h-[44px] !py-1.5" onClick={() => act(() => api.admin.moderate(p.id, 'approve'))}>{dict.admin.approve}</button>
+                  <button type="button" className="btn-secondary !min-h-[44px] !py-1.5" onClick={() => confirm(dict.admin.reject, (r) => api.admin.moderate(p.id, 'reject', r))}>{dict.admin.reject}</button>
                 </div>
               </li>
             ))}
@@ -166,7 +166,7 @@ function Admin() {
                     // Suspending accounts is for administrators only (enforced by the API as well).
                     .filter(([a]) => a === 'dismiss' || (a === 'suspend_user' && user.role === 'ADMIN') || (a === 'remove_listing' && r.targetType === 'LISTING') || (a === 'delete_message' && r.targetType === 'MESSAGE'))
                     .map(([a, label]) => (
-                      <button key={a} type="button" className={a === 'dismiss' ? 'btn-secondary !min-h-[36px] !py-1.5' : 'btn-primary !min-h-[36px] !py-1.5'} onClick={() => confirm(label, (reason) => api.admin.decideReport(r.id, a, reason))}>{label}</button>
+                      <button key={a} type="button" className={a === 'dismiss' ? 'btn-secondary !min-h-[44px] !py-1.5' : 'btn-primary !min-h-[44px] !py-1.5'} onClick={() => confirm(label, (reason) => api.admin.decideReport(r.id, a, reason))}>{label}</button>
                     ))}
                 </div>
               </li>
@@ -184,8 +184,8 @@ function Admin() {
                 <p><strong>{a.targetType}</strong> · {formatDate(a.createdAt, locale)} {a.targetType === 'LISTING' && <Link className="underline" href={`/property/?id=${a.targetId}`}>{dict.admin.target}</Link>}</p>
                 <p className="whitespace-pre-line" dir="auto">{a.text}</p>
                 <div className="flex gap-2">
-                  <button type="button" className="btn-secondary !min-h-[36px] !py-1.5" onClick={() => confirm(dict.admin.uphold, (r) => api.admin.decideAppeal(a.id, 'UPHELD', r))}>{dict.admin.uphold}</button>
-                  <button type="button" className="btn-primary !min-h-[36px] !py-1.5" onClick={() => confirm(dict.admin.reverse, (r) => api.admin.decideAppeal(a.id, 'REVERSED', r))}>{dict.admin.reverse}</button>
+                  <button type="button" className="btn-secondary !min-h-[44px] !py-1.5" onClick={() => confirm(dict.admin.uphold, (r) => api.admin.decideAppeal(a.id, 'UPHELD', r))}>{dict.admin.uphold}</button>
+                  <button type="button" className="btn-primary !min-h-[44px] !py-1.5" onClick={() => confirm(dict.admin.reverse, (r) => api.admin.decideAppeal(a.id, 'REVERSED', r))}>{dict.admin.reverse}</button>
                 </div>
               </li>
             ))}
@@ -237,8 +237,8 @@ function Admin() {
                 <p>{a.address} · <span dir="ltr">{a.email}</span></p>
                 <p>{a.registerInfo} {a.vatId} {a.licenseInfo}</p>
                 <div className="flex gap-2 pt-2">
-                  <button type="button" className="btn-primary !min-h-[36px] !py-1.5" onClick={() => act(() => api.admin.decideAgency(a.id, 'VERIFIED', window.prompt(dict.admin.reason) ?? undefined))}>{dict.admin.verify}</button>
-                  <button type="button" className="btn-secondary !min-h-[36px] !py-1.5" onClick={() => confirm(dict.admin.reject, (r) => api.admin.decideAgency(a.id, 'REJECTED', r))}>{dict.admin.reject}</button>
+                  <button type="button" className="btn-primary !min-h-[44px] !py-1.5" onClick={() => act(() => api.admin.decideAgency(a.id, 'VERIFIED', window.prompt(dict.admin.reason) ?? undefined))}>{dict.admin.verify}</button>
+                  <button type="button" className="btn-secondary !min-h-[44px] !py-1.5" onClick={() => confirm(dict.admin.reject, (r) => api.admin.decideAgency(a.id, 'REJECTED', r))}>{dict.admin.reject}</button>
                 </div>
               </li>
             ))}
@@ -254,7 +254,7 @@ function Admin() {
               <li key={c.id} className="card space-y-2 p-4 text-sm">
                 <p><strong>{dict.contact.topics[c.topic] ?? c.topic}</strong> · <span dir="ltr">{c.email}</span> · {formatDate(c.createdAt, locale)}</p>
                 <p className="whitespace-pre-line" dir="auto">{c.message}</p>
-                <button type="button" className="btn-secondary !min-h-[36px] !py-1.5" onClick={() => act(() => api.admin.handleContact(c.id))}>{dict.admin.markHandled}</button>
+                <button type="button" className="btn-secondary !min-h-[44px] !py-1.5" onClick={() => act(() => api.admin.handleContact(c.id))}>{dict.admin.markHandled}</button>
               </li>
             ))}
           </ul>

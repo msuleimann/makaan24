@@ -17,6 +17,25 @@ Environment: Linux sandbox, Node 22.23, PostgreSQL 16 (local), Chromium (Playwri
 | Backup + restore | see `evidence/backup-restore.md` | |
 | Data-preserving migration on existing dev data | 6 listings mapped (AVAILABLE→PUBLISHED…), drift check empty | batch 1 notes in STATUS.md |
 
+## Design phase (2026-12-18, branch `design/market-ux`)
+
+| Check | Result |
+|---|---|
+| Backend unit tests | 43/43 |
+| Backend e2e on `makaan24_test` | 52/52 (incl. places/markets, permissions, map area, price history, alerts, advertiser stats, image copies) |
+| ESLint backend + frontend, `tsc` frontend | clean |
+| Web build (standalone) + app build (static export) | both ✅ |
+| `e2e/journeys.mjs` – Berlin→Mezzeh and Syria→Berlin journeys, shared link on a German device, language switch keeps search, back keeps scroll, contact bar, axe at 360/390/768/1440 light/dark ar/de/en, empty state | 12/12 |
+| `e2e/batch2.mjs` – wizard + lost connection, edit protection, favourites, admin decision in audit log (with 2FA) | 4/4 |
+| `e2e/batch3.mjs` – map search + area filter, list = map, price history, comparison across currencies, data saver, advertiser numbers, forged stop-alerts link | 7/7 |
+| `e2e/smoke.mjs` (updated for the wizard) | 19/19 |
+| `e2e/targets.mjs` – all interactive elements ≥ 44 px, 7 pages, ar + de, 390 px | ✅ |
+| `e2e/app-static.mjs` – static app build served from `out/`: shared link, `/property/?id=`, comparison, map | 4/4 |
+| Performance | see design/DESIGN-SYSTEM.md |
+
+Map tiles could not be loaded in this sandbox (network policy); markers, popups, keyboard use and the area filter were
+tested without tiles.
+
 ## Not verified here (and why)
 
 - Docker image builds, Compose from scratch, upgrade test, Trivy → no Docker daemon in this sandbox; automated in CI job `containers`; run `npm run dev:up` on the Mac.

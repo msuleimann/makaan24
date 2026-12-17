@@ -85,7 +85,7 @@ export default function HomePage() {
                     <li key={c.key} className="shrink-0">
                       <Link
                         href={`/search/?${toQueryString({ place: c.key, country: c.countryCode })}`}
-                        className="inline-flex min-h-[40px] items-center gap-2 rounded-full border border-slate-300 bg-white px-3.5 text-sm text-slate-900 hover:border-brand-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:border-brand-300"
+                        className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-slate-300 bg-white px-3.5 text-sm text-slate-900 hover:border-brand-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:border-brand-300"
                       >
                         <span>{c.names?.[locale] ?? c.key}</span>
                         <span className="num text-slate-500 dark:text-slate-400">{formatNumber(c.count, nf)}</span>
@@ -103,7 +103,7 @@ export default function HomePage() {
       <section className="container-page pb-6" aria-labelledby="latest">
         <div className="mb-5 flex items-end justify-between gap-4 border-t border-slate-200 pt-8 dark:border-slate-800">
           <h2 id="latest" className="text-xl">{t.home.latest}</h2>
-          <Link href={`/search/?${toQueryString({ country })}`} className="link text-sm">{t.home.allListings}</Link>
+          <Link href={`/search/?${toQueryString({ country })}`} className="link inline-flex min-h-[44px] items-center text-sm">{t.home.allListings}</Link>
         </div>
         {error ? (
           <ErrorState message={errorMessage(error, dict)} onRetry={load} />

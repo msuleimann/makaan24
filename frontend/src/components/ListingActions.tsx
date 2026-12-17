@@ -74,12 +74,12 @@ export default function ListingActions({ property, onChange, compact = false }: 
       {notice && <Alert kind="success">{notice}</Alert>}
       <div className="flex flex-wrap gap-2">
         {actions.map((a) => (
-          <button key={a} type="button" onClick={() => run(a)} disabled={!!busy} className={a === 'submit' || a === 'renew' || a === 'resume' ? 'btn-primary !min-h-[36px] !py-1.5' : 'btn-secondary !min-h-[36px] !py-1.5'}>
+          <button key={a} type="button" onClick={() => run(a)} disabled={!!busy} className={a === 'submit' || a === 'renew' || a === 'resume' ? 'btn-primary !min-h-[44px] !py-1.5' : 'btn-secondary !min-h-[44px] !py-1.5'}>
             {busy === a && <Spinner className="h-4 w-4" />}
             {dict.listing2.actions[a]}
           </button>
         ))}
-        {property.status === 'REJECTED' && <Link href={`/account/appeals/?listing=${property.id}`} className="btn-ghost !min-h-[36px] !py-1.5">{dict.listing2.appeal}</Link>}
+        {property.status === 'REJECTED' && <Link href={`/account/appeals/?listing=${property.id}`} className="btn-ghost !min-h-[44px] !py-1.5">{dict.listing2.appeal}</Link>}
       </div>
     </div>
   );

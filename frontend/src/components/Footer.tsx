@@ -24,9 +24,9 @@ export default function Footer() {
   return (
     <footer className="mt-16 border-t border-slate-200 bg-slate-100 pb-24 pt-10 dark:border-slate-800 dark:bg-slate-900 md:pb-10">
       <div className="container-page flex flex-col gap-6 text-sm text-slate-600 dark:text-slate-400">
-        <nav aria-label={dict.nav2.more} className="flex flex-wrap gap-x-5 gap-y-2">
+        <nav aria-label={dict.nav2.more} className="flex flex-wrap gap-x-5">
           {links.map((l) => (
-            <Link key={l.href} href={l.href} className="underline-offset-4 hover:text-slate-900 hover:underline dark:hover:text-white">
+            <Link key={l.href} href={l.href} className="inline-flex min-h-[44px] items-center underline-offset-4 hover:text-slate-900 hover:underline dark:hover:text-white">
               {l.label}
             </Link>
           ))}
@@ -39,7 +39,7 @@ export default function Footer() {
               <input type="checkbox" className="h-5 w-5 rounded border-slate-300 text-brand-600" checked={saver} onChange={(e) => setSaver(e.target.checked)} />
               <span>{dict.ux.saver.label}</span>
             </label>
-            <button type="button" onClick={toggle} className="btn-ghost !min-h-[44px] !px-2.5" aria-label={dict.nav.darkMode} aria-pressed={dark}>
+            <button type="button" onClick={toggle} className="btn-ghost !min-h-[44px] min-w-[44px] !px-2.5" aria-label={dict.nav.darkMode} aria-pressed={dark}>
               {dark ? <FiSun className="h-5 w-5" aria-hidden /> : <FiMoon className="h-5 w-5" aria-hidden />}
             </button>
           </div>

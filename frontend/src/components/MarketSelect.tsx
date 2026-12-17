@@ -13,7 +13,7 @@ export default function MarketSelect({ className = '' }: { className?: string })
       <select
         value={market}
         onChange={(e) => setMarket(e.target.value as Market)}
-        className="min-h-[40px] rounded-xl border-slate-300 bg-white py-1.5 pe-8 ps-3 text-sm font-medium text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+        className="min-h-[44px] rounded-xl border-slate-300 bg-white py-1.5 pe-8 ps-3 text-sm font-medium text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
       >
         <option value="ALL">{dict.ux.market.all}</option>
         {MARKET_CODES.map((m) => (
