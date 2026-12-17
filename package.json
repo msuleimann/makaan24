@@ -5,17 +5,16 @@
   "private": true,
   "scripts": {
     "install:all": "npm --prefix backend install && npm --prefix frontend install",
-    "db:up": "docker compose -f docker-compose.dev.yml up -d",
-    "dev:backend": "npm --prefix backend run start:dev",
-    "dev:frontend": "npm --prefix frontend run dev",
-    "dev": "concurrently -n api,web \"npm run dev:backend\" \"npm run dev:frontend\"",
+    "db:up": "docker compose -p makaan24 -f docker-compose.dev.yml up -d db mail",
     "build": "npm --prefix backend run build && npm --prefix frontend run build",
     "test": "npm --prefix backend test && npm --prefix backend run test:e2e",
     "app:android": "npm --prefix frontend run cap:android",
-    "app:ios": "npm --prefix frontend run cap:ios"
+    "app:ios": "npm --prefix frontend run cap:ios",
+    "dev:up": "bash scripts/dev.sh",
+    "dev:down": "bash scripts/dev-stop.sh"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=22 <25"
   },
   "keywords": [
     "real-estate",
@@ -35,8 +34,5 @@
   "bugs": {
     "url": "https://github.com/msuleimann/makaan24/issues"
   },
-  "homepage": "https://makaan24.com",
-  "devDependencies": {
-    "concurrently": "^8.2.0"
-  }
+  "homepage": "https://makaan24.com"
 }

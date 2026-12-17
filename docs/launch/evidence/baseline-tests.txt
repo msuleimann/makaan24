@@ -1,0 +1,35 @@
+PASS src/config/env.validation.spec.ts
+  validateEnv
+    ✓ applies safe defaults in development (2 ms)
+    ✓ requires a strong JWT secret in production (6 ms)
+    ✓ disables swagger by default in production
+    ✓ requires DATABASE_URL (1 ms)
+    ✓ parses a comma separated origin list (1 ms)
+
+Test Suites: 1 passed, 1 total
+Tests:       5 passed, 5 total
+Snapshots:   0 total
+Time:        2.489 s
+Ran all test suites.
+(node:643) DeprecationWarning: Calling client.query() when the client is already executing a query is deprecated and will be removed in pg@9.0. Use async/await or an external async flow control mechanism instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+PASS test/app.e2e-spec.ts (7.206 s)
+  Makaan24 API (e2e)
+    ✓ reports health (160 ms)
+    ✓ registers users and hides password hashes (783 ms)
+    ✓ rejects duplicate emails and weak passwords (34 ms)
+    ✓ logs in case-insensitively and rejects wrong passwords (701 ms)
+    ✓ requires authentication to create a listing (13 ms)
+    ✓ validates and creates a listing (71 ms)
+    ✓ uploads images, strips them to webp and rejects non-images (179 ms)
+    ✓ reorders images (69 ms)
+    ✓ searches and filters listings (85 ms)
+    ✓ only lets the owner update or delete (61 ms)
+    ✓ hides unavailable listings from the public but not from the owner (53 ms)
+    ✓ deletes a listing together with its image files (49 ms)
+
+Test Suites: 1 passed, 1 total
+Tests:       12 passed, 12 total
+Snapshots:   0 total
+Time:        7.412 s
+Ran all test suites.

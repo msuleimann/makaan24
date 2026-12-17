@@ -3,6 +3,7 @@ import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
+  IsBoolean,
   IsEnum,
   IsIn,
   IsInt,
@@ -10,200 +11,186 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   Max,
   MaxLength,
   Min,
   MinLength,
 } from 'class-validator';
-import { Currency, ListingPurpose, PropertyStatus, PropertyType } from '../../generated/prisma/client';
+import { CountryCode, Currency, EnergyCertificateType, ListingPurpose, PropertyType, RentPeriod } from '../../generated/prisma/client';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
+const MONEY = { maxDecimalPlaces: 2 };
+
+export const ENERGY_CLASSES = ['A+', 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'] as const;
 
 export class CreatePropertyDto {
-  @ApiProperty({ example: 'Modern 3-room apartment in Mezzeh' })
-  @Transform(trim)
-  @IsString()
-  @MinLength(5)
-  @MaxLength(120)
+  @ApiProperty() @Transform(trim) @IsString() @MinLength(5) @MaxLength(120)
   title: string;
 
-  @ApiProperty()
-  @Transform(trim)
-  @IsString()
-  @MinLength(20)
-  @MaxLength(5000)
+  @ApiProperty() @Transform(trim) @IsString() @MinLength(20) @MaxLength(5000)
   description: string;
 
-  @ApiProperty({ enum: ListingPurpose })
-  @IsEnum(ListingPurpose)
+  @ApiProperty({ enum: ListingPurpose }) @IsEnum(ListingPurpose)
   purpose: ListingPurpose;
 
-  @ApiProperty({ example: 120000 })
-  @Type(() => Number)
-  @IsNumber({ maxDecimalPlaces: 2 })
-  @Min(0)
-  @Max(1e13)
+  @ApiPropertyOptional({ enum: RentPeriod }) @IsOptional() @IsEnum(RentPeriod)
+  rentPeriod?: RentPeriod;
+
+  @ApiProperty({ description: 'SALE: purchase price. RENT: base rent (Kaltmiete).' })
+  @Type(() => Number) @IsNumber(MONEY) @Min(0) @Max(1e13)
   price: number;
 
-  @ApiProperty({ enum: Currency })
-  @IsEnum(Currency)
+  @ApiProperty({ enum: Currency }) @IsEnum(Currency)
   currency: Currency;
 
-  @ApiProperty({ example: 120 })
-  @Type(() => Number)
-  @IsNumber({ maxDecimalPlaces: 2 })
-  @Min(1)
-  @Max(1_000_000)
+  @ApiPropertyOptional({ description: 'Service charges (Nebenkosten) per month' })
+  @IsOptional() @Type(() => Number) @IsNumber(MONEY) @Min(0) @Max(1e9)
+  serviceCharges?: number;
+
+  @ApiPropertyOptional({ description: 'Heating costs per month' })
+  @IsOptional() @Type(() => Number) @IsNumber(MONEY) @Min(0) @Max(1e9)
+  heatingCosts?: number;
+
+  @ApiPropertyOptional() @IsOptional() @IsBoolean()
+  heatingInServiceCharges?: boolean;
+
+  @ApiPropertyOptional({ description: 'Security deposit (Kaution)' })
+  @IsOptional() @Type(() => Number) @IsNumber(MONEY) @Min(0) @Max(1e11)
+  deposit?: number;
+
+  @ApiPropertyOptional({ description: "Buyer's commission, e.g. '3,57 % inkl. MwSt.' or 'provisionsfrei'" })
+  @IsOptional() @Transform(trim) @IsString() @MaxLength(120)
+  commission?: string;
+
+  @ApiProperty() @Type(() => Number) @IsNumber(MONEY) @Min(1) @Max(1_000_000)
   area: number;
 
-  @ApiProperty({ example: 3 })
-  @Type(() => Number)
-  @IsInt()
-  @Min(0)
-  @Max(100)
+  @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 1 }) @Min(0) @Max(200)
+  rooms?: number;
+
+  @ApiProperty() @Type(() => Number) @IsInt() @Min(0) @Max(100)
   bedrooms: number;
 
-  @ApiProperty({ example: 2 })
-  @Type(() => Number)
-  @IsInt()
-  @Min(0)
-  @Max(100)
+  @ApiProperty() @Type(() => Number) @IsInt() @Min(0) @Max(100)
   bathrooms: number;
 
-  @ApiProperty({ enum: PropertyType })
-  @IsEnum(PropertyType)
+  @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsInt() @Min(1000) @Max(2100)
+  constructionYear?: number;
+
+  @ApiProperty({ enum: PropertyType }) @IsEnum(PropertyType)
   type: PropertyType;
 
-  @ApiProperty({ example: 'Mezzeh, Villas Street 12' })
-  @Transform(trim)
-  @IsString()
-  @MinLength(3)
-  @MaxLength(200)
-  address: string;
+  @ApiProperty({ enum: CountryCode }) @IsEnum(CountryCode)
+  countryCode: CountryCode;
 
-  @ApiProperty({ example: 'Damascus' })
-  @Transform(trim)
-  @IsString()
-  @MinLength(2)
-  @MaxLength(80)
-  city: string;
-
-  @ApiProperty({ example: 'Syria' })
-  @Transform(trim)
-  @IsString()
-  @MinLength(2)
-  @MaxLength(80)
+  @ApiProperty() @Transform(trim) @IsString() @MinLength(2) @MaxLength(80)
   country: string;
 
-  @ApiPropertyOptional({ type: [String], description: 'Feature ids' })
-  @IsOptional()
-  @IsArray()
-  @ArrayMaxSize(30)
-  @IsUUID('4', { each: true })
+  @ApiProperty() @Transform(trim) @IsString() @MinLength(2) @MaxLength(80)
+  city: string;
+
+  @ApiPropertyOptional() @IsOptional() @Transform(trim) @IsString() @MaxLength(80)
+  district?: string;
+
+  @ApiPropertyOptional() @IsOptional() @Transform(trim) @Matches(/^[A-Za-z0-9 -]{3,10}$/, { message: 'postalCode is invalid' })
+  postalCode?: string;
+
+  @ApiProperty({ description: 'Street and house number (hidden unless showExactAddress)' })
+  @Transform(trim) @IsString() @MinLength(3) @MaxLength(200)
+  address: string;
+
+  @ApiPropertyOptional() @IsOptional() @IsBoolean()
+  showExactAddress?: boolean;
+
+  @ApiPropertyOptional({ description: 'Approximate latitude; rounded server-side' })
+  @IsOptional() @Type(() => Number) @IsNumber() @Min(-90) @Max(90)
+  lat?: number;
+
+  @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsNumber() @Min(-180) @Max(180)
+  lng?: number;
+
+  @ApiPropertyOptional({ description: 'Show the public phone from the profile on this listing' })
+  @IsOptional() @IsBoolean()
+  showPhone?: boolean;
+
+  @ApiPropertyOptional({ enum: EnergyCertificateType }) @IsOptional() @IsEnum(EnergyCertificateType)
+  energyCertificateType?: EnergyCertificateType;
+
+  @ApiPropertyOptional({ description: 'kWh/(m²·a)' }) @IsOptional() @Type(() => Number) @IsNumber({ maxDecimalPlaces: 1 }) @Min(0) @Max(2000)
+  energyValue?: number;
+
+  @ApiPropertyOptional() @IsOptional() @Transform(trim) @IsString() @MaxLength(60)
+  energyCarrier?: string;
+
+  @ApiPropertyOptional({ enum: ENERGY_CLASSES }) @IsOptional() @IsIn(ENERGY_CLASSES)
+  energyClass?: string;
+
+  @ApiPropertyOptional({ description: 'Publish on behalf of an agency you belong to' })
+  @IsOptional() @IsUUID()
+  agencyId?: string;
+
+  @ApiPropertyOptional({ type: [String] }) @IsOptional() @IsArray() @ArrayMaxSize(30) @IsUUID('4', { each: true })
   featureIds?: string[];
 }
 
-export class UpdatePropertyDto extends PartialType(CreatePropertyDto) {
-  @ApiPropertyOptional({ enum: PropertyStatus })
-  @IsOptional()
-  @IsEnum(PropertyStatus)
-  status?: PropertyStatus;
+export class UpdatePropertyDto extends PartialType(CreatePropertyDto) {}
+
+export const LISTING_ACTIONS = ['submit', 'pause', 'resume', 'markSold', 'markRented', 'renew', 'archive'] as const;
+export type ListingAction = (typeof LISTING_ACTIONS)[number];
+
+export class ListingActionDto {
+  @ApiProperty({ enum: LISTING_ACTIONS }) @IsIn(LISTING_ACTIONS)
+  action: ListingAction;
 }
 
 export const SORT_OPTIONS = ['newest', 'oldest', 'price_asc', 'price_desc', 'area_desc'] as const;
 export type SortOption = (typeof SORT_OPTIONS)[number];
 
 export class PropertyQueryDto {
-  @ApiPropertyOptional({ default: 1 })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(10_000)
+  @ApiPropertyOptional({ default: 1 }) @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(500)
   page = 1;
 
-  @ApiPropertyOptional({ default: 12, maximum: 50 })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(50)
+  @ApiPropertyOptional({ default: 12, maximum: 50 }) @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(50)
   limit = 12;
 
-  @ApiPropertyOptional({ description: 'Free text search in title, description, city and address' })
-  @IsOptional()
-  @Transform(trim)
-  @IsString()
-  @MaxLength(100)
+  @ApiPropertyOptional() @IsOptional() @Transform(trim) @IsString() @MaxLength(100)
   q?: string;
 
-  @ApiPropertyOptional({ enum: ListingPurpose })
-  @IsOptional()
-  @IsEnum(ListingPurpose)
+  @ApiPropertyOptional({ enum: ListingPurpose }) @IsOptional() @IsEnum(ListingPurpose)
   purpose?: ListingPurpose;
 
-  @ApiPropertyOptional({ enum: PropertyType })
-  @IsOptional()
-  @IsEnum(PropertyType)
+  @ApiPropertyOptional({ enum: RentPeriod }) @IsOptional() @IsEnum(RentPeriod)
+  rentPeriod?: RentPeriod;
+
+  @ApiPropertyOptional({ enum: PropertyType }) @IsOptional() @IsEnum(PropertyType)
   type?: PropertyType;
 
-  @ApiPropertyOptional({ enum: Currency })
-  @IsOptional()
-  @IsEnum(Currency)
+  @ApiPropertyOptional({ enum: CountryCode }) @IsOptional() @IsEnum(CountryCode)
+  countryCode?: CountryCode;
+
+  @ApiPropertyOptional({ enum: Currency, description: 'Required when filtering or sorting by price' })
+  @IsOptional() @IsEnum(Currency)
   currency?: Currency;
 
-  @ApiPropertyOptional()
-  @IsOptional()
-  @Transform(trim)
-  @IsString()
-  @MaxLength(80)
+  @ApiPropertyOptional() @IsOptional() @Transform(trim) @IsString() @MaxLength(80)
   city?: string;
 
-  @ApiPropertyOptional()
-  @IsOptional()
-  @Type(() => Number)
-  @IsNumber()
-  @Min(0)
-  minPrice?: number;
+  @ApiPropertyOptional({ description: 'Postal code or its beginning' })
+  @IsOptional() @Transform(trim) @Matches(/^[A-Za-z0-9 -]{1,10}$/) postalCode?: string;
 
-  @ApiPropertyOptional()
-  @IsOptional()
-  @Type(() => Number)
-  @IsNumber()
-  @Min(0)
-  maxPrice?: number;
+  @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsNumber() @Min(0) minPrice?: number;
+  @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsNumber() @Min(0) maxPrice?: number;
+  @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsNumber() @Min(0) minArea?: number;
+  @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsNumber() @Min(0) maxArea?: number;
+  @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsInt() @Min(0) bedrooms?: number;
+  @ApiPropertyOptional() @IsOptional() @Type(() => Number) @IsNumber() @Min(0) rooms?: number;
 
-  @ApiPropertyOptional()
-  @IsOptional()
-  @Type(() => Number)
-  @IsNumber()
-  @Min(0)
-  minArea?: number;
-
-  @ApiPropertyOptional()
-  @IsOptional()
-  @Type(() => Number)
-  @IsNumber()
-  @Min(0)
-  maxArea?: number;
-
-  @ApiPropertyOptional({ description: 'Minimum number of bedrooms' })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(0)
-  bedrooms?: number;
-
-  @ApiPropertyOptional({ enum: SORT_OPTIONS, default: 'newest' })
-  @IsOptional()
-  @IsIn(SORT_OPTIONS)
+  @ApiPropertyOptional({ enum: SORT_OPTIONS, default: 'newest' }) @IsOptional() @IsIn(SORT_OPTIONS)
   sort: SortOption = 'newest';
 }
 
 export class ReorderImagesDto {
-  @ApiProperty({ type: [String] })
-  @IsArray()
-  @ArrayMaxSize(50)
-  @IsUUID('4', { each: true })
+  @ApiProperty({ type: [String] }) @IsArray() @ArrayMaxSize(50) @IsUUID('4', { each: true })
   imageIds: string[];
 }

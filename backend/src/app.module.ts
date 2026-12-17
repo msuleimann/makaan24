@@ -2,21 +2,44 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { AdminModule } from './admin/admin.module';
+import { AgenciesModule } from './agencies/agencies.module';
 import { AppController } from './app.controller';
+import { AuditModule } from './audit/audit.service';
 import { AuthModule } from './auth/auth.module';
 import { validateEnv } from './config/env.validation';
+import { EngagementModule } from './engagement/engagement.module';
+import { MailModule } from './mail/mail.service';
+import { MessagesModule } from './messages/messages.module';
+import { NotificationsModule } from './notifications/notifications.service';
+import { PaymentsModule } from './payments/payments.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { PropertiesModule } from './properties/properties.module';
 import { StorageModule } from './storage/storage.module';
+import { TrustModule } from './trust/trust.module';
 
 @Module({
   imports: [
-    ConfigModule.forRoot({ isGlobal: true, validate: validateEnv }),
-    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 120 }]),
+    ConfigModule.forRoot({ isGlobal: true, validate: validateEnv, envFilePath: process.env.APP_ENV === 'test' ? [] : ['.env'] }),
+    // In-memory rate limits are per process. With several API replicas, configure a shared store (e.g. Redis) – see docs/launch/SECURITY.md.
+    ThrottlerModule.forRoot({
+      throttlers: [{ ttl: 60_000, limit: 120 }],
+      // Tests disable limits except in the dedicated rate-limit test (TEST_THROTTLE=1).
+      skipIf: () => process.env.APP_ENV === 'test' && process.env.TEST_THROTTLE !== '1',
+    }),
     PrismaModule,
+    AuditModule,
+    MailModule,
+    NotificationsModule,
     StorageModule,
     AuthModule,
     PropertiesModule,
+    EngagementModule,
+    MessagesModule,
+    TrustModule,
+    AgenciesModule,
+    AdminModule,
+    PaymentsModule,
   ],
   controllers: [AppController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
