@@ -8,9 +8,10 @@ import { EmptyState, ErrorState, PageLoader } from '@/components/States';
 import { useI18n } from '@/i18n';
 import { api } from '@/lib/api';
 import { errorMessage } from '@/lib/errors';
-import { CURRENCIES, PROPERTY_TYPES, PURPOSES, SORT_OPTIONS, type Paginated, type Property, type SearchParams } from '@/lib/types';
+import { useAuth } from '@/lib/auth';
+import { COUNTRIES, CURRENCIES, PROPERTY_TYPES, PURPOSES, SORT_OPTIONS, type Paginated, type Property, type SearchParams } from '@/lib/types';
 
-const KEYS = ['q', 'purpose', 'type', 'city', 'currency', 'minPrice', 'maxPrice', 'bedrooms', 'sort', 'page'] as const;
+const KEYS = ['q', 'purpose', 'type', 'countryCode', 'city', 'postalCode', 'currency', 'minPrice', 'maxPrice', 'rooms', 'bedrooms', 'sort', 'page'] as const;
 type Filters = Partial<Record<(typeof KEYS)[number], string>>;
 
 function toApi(f: Filters): SearchParams {
@@ -20,6 +21,9 @@ function toApi(f: Filters): SearchParams {
     purpose: (f.purpose as SearchParams['purpose']) || undefined,
     type: (f.type as SearchParams['type']) || undefined,
     city: f.city || undefined,
+    countryCode: (f.countryCode as SearchParams['countryCode']) || undefined,
+    postalCode: f.postalCode || undefined,
+    rooms: num(f.rooms),
     currency: (f.currency as SearchParams['currency']) || undefined,
     minPrice: num(f.minPrice),
     maxPrice: num(f.maxPrice),
@@ -32,7 +36,9 @@ function toApi(f: Filters): SearchParams {
 
 function SearchView() {
   const { dict, fmt } = useI18n();
+  const { user } = useAuth();
   const router = useRouter();
+  const [saved, setSaved] = useState<string | null>(null);
   const params = useSearchParams();
   const applied = useMemo<Filters>(() => Object.fromEntries(KEYS.map((k) => [k, params.get(k) || ''])), [params]);
   const [draft, setDraft] = useState<Filters>(applied);
@@ -57,6 +63,8 @@ function SearchView() {
   }, [applied, reload]);
 
   const push = (f: Filters) => {
+    // Prices in different currencies cannot be compared: a currency is required for price filters and sorting.
+    if ((f.minPrice || f.maxPrice || f.sort === 'price_asc' || f.sort === 'price_desc') && !f.currency) f = { ...f, currency: 'EUR' };
     const q = new URLSearchParams();
     Object.entries(f).forEach(([k, v]) => v && q.set(k, v));
     router.push(`/search/${q.toString() ? `?${q}` : ''}`);
@@ -101,11 +109,25 @@ function SearchView() {
         </select>
       </div>
       <div>
-        <label className="label" htmlFor="f-city">{dict.search.city}</label>
-        <input id="f-city" className="input" value={draft.city} onChange={set('city')} />
+        <label className="label" htmlFor="f-country">{dict.search2.country}</label>
+        <select id="f-country" className="input" value={draft.countryCode} onChange={set('countryCode')}>
+          <option value="">{dict.common.any}</option>
+          {COUNTRIES.map((c) => <option key={c} value={c}>{dict.listing2.countries[c]}</option>)}
+        </select>
+      </div>
+      <div className="grid grid-cols-[1fr_110px] gap-3">
+        <div>
+          <label className="label" htmlFor="f-city">{dict.search.city}</label>
+          <input id="f-city" className="input" value={draft.city} onChange={set('city')} dir="auto" />
+        </div>
+        <div>
+          <label className="label" htmlFor="f-plz">{dict.search2.postalCode}</label>
+          <input id="f-plz" className="input" value={draft.postalCode} onChange={set('postalCode')} maxLength={10} dir="ltr" />
+        </div>
       </div>
       <div>
         <label className="label" htmlFor="f-cur">{dict.search.currency}</label>
+        <p className="hint !mt-0 mb-1">{dict.search2.currencyRequired}</p>
         <select id="f-cur" className="input" value={draft.currency} onChange={set('currency')}>
           <option value="">{dict.common.any}</option>
           {CURRENCIES.map((c) => <option key={c} value={c}>{dict.currencies[c]}</option>)}
@@ -120,6 +142,13 @@ function SearchView() {
           <label className="label" htmlFor="f-max">{dict.search.maxPrice}</label>
           <input id="f-max" className="input" inputMode="numeric" type="number" min={0} value={draft.maxPrice} onChange={set('maxPrice')} />
         </div>
+      </div>
+      <div>
+        <label className="label" htmlFor="f-rooms">{dict.search2.rooms}</label>
+        <select id="f-rooms" className="input" value={draft.rooms} onChange={set('rooms')}>
+          <option value="">{dict.common.any}</option>
+          {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}+</option>)}
+        </select>
       </div>
       <div>
         <label className="label" htmlFor="f-bed">{dict.search.bedrooms}</label>
@@ -142,7 +171,11 @@ function SearchView() {
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold sm:text-3xl">{dict.search.title}</h1>
-          {result && <p className="mt-1 text-sm text-slate-500">{fmt(dict.search.results, { count: result.meta.total })}</p>}
+          {result && <p className="mt-1 text-sm text-slate-600 dark:text-slate-400" role="status">{fmt(dict.search.results, { count: result.meta.total })}</p>}
+          <details className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+            <summary className="cursor-pointer underline">{dict.search2.rankingInfo}</summary>
+            <p className="mt-1 max-w-xl">{dict.search2.rankingText}</p>
+          </details>
         </div>
         <div className="flex items-center gap-2">
           <label className="sr-only" htmlFor="sort">{dict.search.sort}</label>
@@ -154,6 +187,19 @@ function SearchView() {
           >
             {SORT_OPTIONS.map((s) => <option key={s} value={s}>{dict.search.sortOptions[s]}</option>)}
           </select>
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={async () => {
+              if (!user) return router.push(`/login/?next=${encodeURIComponent('/search/?' + params.toString())}`);
+              const name = window.prompt(dict.searches.name, [applied.city, applied.q].filter(Boolean).join(' ') || dict.search.title);
+              if (!name) return;
+              const { page: _p, ...rest } = toApi(applied);
+              await api.saveSearch(name.slice(0, 80), Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined)), true).then(() => setSaved(dict.searches.saved)).catch((e) => setSaved(errorMessage(e, dict)));
+            }}
+          >
+            {dict.searches.save}
+          </button>
           <button type="button" className="btn-secondary lg:hidden" onClick={() => setShowFilters(true)}>
             <FiFilter className="h-4 w-4" />
             {dict.search.filters}
@@ -162,6 +208,7 @@ function SearchView() {
         </div>
       </div>
 
+      {saved && <p className="mb-4 rounded-xl bg-emerald-50 px-4 py-2 text-sm text-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-200" role="status">{saved}</p>}
       <div className="grid gap-8 lg:grid-cols-[280px_1fr]">
         <aside className="hidden lg:block">
           <div className="card sticky top-24 p-5">{filters}</div>

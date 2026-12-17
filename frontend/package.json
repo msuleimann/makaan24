@@ -14,6 +14,7 @@
     "cap:ios": "npm run cap:sync && npx cap open ios"
   },
   "dependencies": {
+    "@aparajita/capacitor-secure-storage": "^8.0.1",
     "@capacitor/android": "8.7.1",
     "@capacitor/app": "8.1.2",
     "@capacitor/core": "8.7.1",
@@ -22,6 +23,7 @@
     "@capacitor/status-bar": "8.0.4",
     "@fontsource/ibm-plex-sans-arabic": "5.3.1",
     "next": "14.2.35",
+    "qrcode": "^1.5.4",
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "react-icons": "5.5.0"
@@ -30,6 +32,7 @@
     "@capacitor/cli": "8.7.1",
     "@tailwindcss/forms": "0.5.10",
     "@types/node": "20.17.10",
+    "@types/qrcode": "^1.5.5",
     "@types/react": "18.3.18",
     "@types/react-dom": "18.3.5",
     "autoprefixer": "10.4.20",

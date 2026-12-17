@@ -1,4 +1,4 @@
-import type { Dictionary } from './en';
+import type { BaseDictionary as Dictionary } from './en';
 
 const de: Dictionary = {
   meta: { dir: 'ltr', locale: 'de-DE', name: 'Deutsch' },
@@ -104,7 +104,7 @@ const de: Dictionary = {
   },
   types: { APARTMENT: 'Wohnung', HOUSE: 'Haus', VILLA: 'Villa', OFFICE: 'Büro', LAND: 'Grundstück', COMMERCIAL: 'Gewerbe', OTHER: 'Sonstiges' },
   purposes: { SALE: 'Zum Kauf', RENT: 'Zur Miete' },
-  statuses: { AVAILABLE: 'Verfügbar', SOLD: 'Verkauft', RENTED: 'Vermietet', PENDING: 'Reserviert' },
+  statuses: { DRAFT: 'Entwurf', PENDING_REVIEW: 'In Prüfung', PUBLISHED: 'Veröffentlicht', REJECTED: 'Abgelehnt', PAUSED: 'Pausiert', SOLD: 'Verkauft', RENTED: 'Vermietet', EXPIRED: 'Abgelaufen', ARCHIVED: 'Archiviert' },
   currencies: { USD: 'US-Dollar ($)', EUR: 'Euro (€)', SYP: 'Syrisches Pfund (SYP)' },
   features: {
     parking: 'Stellplatz',
@@ -121,6 +121,8 @@ const de: Dictionary = {
     storage: 'Abstellraum',
     sea_view: 'Meerblick',
     pets_allowed: 'Haustiere erlaubt',
+    barrier_free: 'Stufenloser Zugang',
+    fitted_kitchen: 'Einbauküche',
   },
   form: {
     newTitle: 'Neues Inserat erstellen',
@@ -177,7 +179,7 @@ const de: Dictionary = {
     name: 'Vollständiger Name',
     email: 'E-Mail',
     password: 'Passwort',
-    passwordHint: 'Mindestens 8 Zeichen mit Buchstaben und Zahlen',
+    passwordHint: 'Mindestens 10 Zeichen mit Buchstaben und Zahlen',
     phone: 'Telefon / WhatsApp',
     phoneHint: 'Wird in Ihren Inseraten angezeigt, damit Interessenten Sie erreichen',
     submitLogin: 'Anmelden',
@@ -186,7 +188,7 @@ const de: Dictionary = {
     haveAccount: 'Schon registriert?',
     invalidCredentials: 'E-Mail oder Passwort ist falsch',
     emailTaken: 'Diese E-Mail ist bereits registriert',
-    weakPassword: 'Das Passwort braucht mindestens 8 Zeichen mit Buchstaben und Zahlen',
+    weakPassword: 'Das Passwort braucht mindestens 10 Zeichen mit Buchstaben und Zahlen',
     acceptTerms: 'Mit der Registrierung akzeptieren Sie unsere Nutzungsbedingungen und Datenschutzerklärung.',
     loginRequired: 'Bitte melden Sie sich an, um fortzufahren.',
   },

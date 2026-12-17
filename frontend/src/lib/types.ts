@@ -1,29 +1,63 @@
 export type PropertyType = 'APARTMENT' | 'HOUSE' | 'VILLA' | 'OFFICE' | 'LAND' | 'COMMERCIAL' | 'OTHER';
-export type PropertyStatus = 'AVAILABLE' | 'SOLD' | 'RENTED' | 'PENDING';
+export type PropertyStatus = 'DRAFT' | 'PENDING_REVIEW' | 'PUBLISHED' | 'REJECTED' | 'PAUSED' | 'SOLD' | 'RENTED' | 'EXPIRED' | 'ARCHIVED';
 export type Purpose = 'SALE' | 'RENT';
+export type RentPeriod = 'MONTHLY' | 'SHORT_TERM';
 export type Currency = 'USD' | 'EUR' | 'SYP';
+export type CountryCode = 'DE' | 'SY' | 'OTHER';
+export type EnergyCertificateType = 'NONE_AVAILABLE' | 'NOT_REQUIRED' | 'DEMAND' | 'CONSUMPTION';
 export type SortOption = 'newest' | 'oldest' | 'price_asc' | 'price_desc' | 'area_desc';
+export type ListingAction = 'submit' | 'pause' | 'resume' | 'markSold' | 'markRented' | 'renew' | 'archive';
 
 export const PROPERTY_TYPES: PropertyType[] = ['APARTMENT', 'HOUSE', 'VILLA', 'OFFICE', 'LAND', 'COMMERCIAL', 'OTHER'];
+export const RESIDENTIAL_TYPES: PropertyType[] = ['APARTMENT', 'HOUSE', 'VILLA'];
 export const PURPOSES: Purpose[] = ['SALE', 'RENT'];
-export const CURRENCIES: Currency[] = ['USD', 'EUR', 'SYP'];
+export const CURRENCIES: Currency[] = ['EUR', 'USD', 'SYP'];
+export const COUNTRIES: CountryCode[] = ['DE', 'SY', 'OTHER'];
+export const ENERGY_TYPES: EnergyCertificateType[] = ['CONSUMPTION', 'DEMAND', 'NONE_AVAILABLE', 'NOT_REQUIRED'];
+export const ENERGY_CLASSES = ['A+', 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
 export const SORT_OPTIONS: SortOption[] = ['newest', 'price_asc', 'price_desc', 'area_desc', 'oldest'];
 export const MAX_IMAGES = 15;
 export const MAX_FILE_BYTES = 8 * 1024 * 1024;
+export const REPORT_CATEGORIES = ['fraud', 'discrimination', 'illegal_content', 'wrong_information', 'duplicate', 'copyright', 'privacy', 'spam', 'harassment', 'other'] as const;
 
 export interface User {
   id: string;
   email: string;
+  emailVerifiedAt: string | null;
   name: string;
   phone: string | null;
-  role: 'USER' | 'AGENT' | 'ADMIN';
+  publicPhone: string | null;
+  role: 'USER' | 'AGENT' | 'MODERATOR' | 'ADMIN';
+  status: string;
+  mfaEnabled: boolean;
+  locale: string;
   createdAt?: string;
 }
 
 export interface PropertyImage {
   id: string;
   url: string;
-  position: number;
+  width?: number;
+  height?: number;
+}
+
+export interface Advertiser {
+  id: string;
+  type: 'PRIVATE' | 'COMMERCIAL';
+  name: string;
+  phone: string | null;
+  agency: null | {
+    id: string;
+    name: string;
+    legalName: string;
+    address: string;
+    email: string;
+    phone: string | null;
+    registerInfo: string | null;
+    vatId: string | null;
+    licenseInfo: string | null;
+    verified: boolean;
+  };
 }
 
 export interface Property {
@@ -31,22 +65,48 @@ export interface Property {
   title: string;
   description: string;
   purpose: Purpose;
+  rentPeriod: RentPeriod | null;
   price: number;
   currency: Currency;
+  serviceCharges: number | null;
+  heatingCosts: number | null;
+  heatingInServiceCharges: boolean;
+  totalRent: number | null;
+  deposit: number | null;
+  commission: string | null;
   area: number;
+  rooms: number | null;
   bedrooms: number;
   bathrooms: number;
+  constructionYear: number | null;
   type: PropertyType;
   status: PropertyStatus;
-  address: string;
-  city: string;
+  countryCode: CountryCode;
   country: string;
-  userId: string;
-  user?: Pick<User, 'id' | 'name' | 'phone' | 'email'>;
+  city: string;
+  district: string | null;
+  postalCode: string | null;
+  address: string | null;
+  latApprox: number | null;
+  lngApprox: number | null;
+  energy: null | { certificateType: EnergyCertificateType; value: number | null; carrier: string | null; class: string | null };
+  features: { id: string; name: string }[];
   images: PropertyImage[];
-  features: { feature: { id: string; name: string } }[];
-  createdAt: string;
+  featured: boolean;
+  publishedAt: string | null;
   updatedAt: string;
+  advertiser: Advertiser;
+  canManage?: boolean;
+  // owner / staff only
+  showExactAddress?: boolean;
+  showPhone?: boolean;
+  statusReason?: string | null;
+  agencyId?: string | null;
+  userId?: string;
+  expiresAt?: string | null;
+  createdAt?: string;
+  stats?: { views30d: number; favorites: number };
+  reviewFlags?: string[];
 }
 
 export interface Paginated<T> {
@@ -58,17 +118,34 @@ export interface PropertyInput {
   title: string;
   description: string;
   purpose: Purpose;
+  rentPeriod?: RentPeriod;
   price: number;
   currency: Currency;
+  serviceCharges?: number;
+  heatingCosts?: number;
+  heatingInServiceCharges?: boolean;
+  deposit?: number;
+  commission?: string;
   area: number;
+  rooms?: number;
   bedrooms: number;
   bathrooms: number;
+  constructionYear?: number;
   type: PropertyType;
-  address: string;
-  city: string;
+  countryCode: CountryCode;
   country: string;
+  city: string;
+  district?: string;
+  postalCode?: string;
+  address: string;
+  showExactAddress?: boolean;
+  showPhone?: boolean;
+  energyCertificateType?: EnergyCertificateType;
+  energyValue?: number;
+  energyCarrier?: string;
+  energyClass?: string;
+  agencyId?: string;
   featureIds: string[];
-  status?: PropertyStatus;
 }
 
 export interface SearchParams {
@@ -76,11 +153,37 @@ export interface SearchParams {
   purpose?: Purpose;
   type?: PropertyType;
   city?: string;
+  countryCode?: CountryCode;
+  postalCode?: string;
   currency?: Currency;
   minPrice?: number;
   maxPrice?: number;
   bedrooms?: number;
+  rooms?: number;
   sort?: SortOption;
   page?: number;
   limit?: number;
+}
+
+export interface ConversationSummary {
+  id: string;
+  property: { id: string; title: string; status: string };
+  buyer: { id: string; name: string };
+  seller: { id: string; name: string };
+  messages: { body: string; senderId: string; createdAt: string; readAt: string | null }[];
+  lastMessageAt: string;
+}
+
+export interface Conversation extends ConversationSummary {
+  blockedByMe: boolean;
+  messages: { id: string; body: string; senderId: string; createdAt: string; readAt: string | null }[] & ConversationSummary['messages'];
+}
+
+export interface PublicConfig {
+  environment: string;
+  publicLaunch: boolean;
+  operatorComplete: boolean;
+  operator: { name?: string; representative?: string; address?: string; email?: string; phone?: string; register?: string; vatId?: string };
+  features: { payments: boolean; messages: boolean; savedSearchAlerts: boolean };
+  reportCategories: string[];
 }

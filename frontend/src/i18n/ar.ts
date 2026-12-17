@@ -1,4 +1,4 @@
-import type { Dictionary } from './en';
+import type { BaseDictionary as Dictionary } from './en';
 
 const ar: Dictionary = {
   meta: { dir: 'rtl', locale: 'ar-SY', name: 'العربية' },
@@ -104,7 +104,7 @@ const ar: Dictionary = {
   },
   types: { APARTMENT: 'شقة', HOUSE: 'بيت', VILLA: 'فيلا', OFFICE: 'مكتب', LAND: 'أرض', COMMERCIAL: 'تجاري', OTHER: 'أخرى' },
   purposes: { SALE: 'للبيع', RENT: 'للإيجار' },
-  statuses: { AVAILABLE: 'متاح', SOLD: 'مُباع', RENTED: 'مؤجَّر', PENDING: 'محجوز' },
+  statuses: { DRAFT: 'مسودة', PENDING_REVIEW: 'قيد المراجعة', PUBLISHED: 'منشور', REJECTED: 'مرفوض', PAUSED: 'متوقف مؤقتاً', SOLD: 'مُباع', RENTED: 'مؤجَّر', EXPIRED: 'منتهي', ARCHIVED: 'مؤرشف' },
   currencies: { USD: 'دولار أمريكي ($)', EUR: 'يورو (€)', SYP: 'ليرة سورية (ل.س)' },
   features: {
     parking: 'موقف سيارات',
@@ -121,6 +121,8 @@ const ar: Dictionary = {
     storage: 'مستودع',
     sea_view: 'إطلالة بحرية',
     pets_allowed: 'يسمح بالحيوانات الأليفة',
+    barrier_free: 'مدخل بدون درج',
+    fitted_kitchen: 'مطبخ مجهز',
   },
   form: {
     newTitle: 'إضافة إعلان جديد',
@@ -177,7 +179,7 @@ const ar: Dictionary = {
     name: 'الاسم الكامل',
     email: 'البريد الإلكتروني',
     password: 'كلمة المرور',
-    passwordHint: '8 أحرف على الأقل وتحتوي على حروف وأرقام',
+    passwordHint: '10 أحرف على الأقل وتحتوي على حروف وأرقام',
     phone: 'الهاتف / واتساب',
     phoneHint: 'يظهر في إعلاناتك ليتمكن المهتمون من التواصل معك',
     submitLogin: 'تسجيل الدخول',
@@ -186,7 +188,7 @@ const ar: Dictionary = {
     haveAccount: 'لديك حساب بالفعل؟',
     invalidCredentials: 'البريد الإلكتروني أو كلمة المرور غير صحيحة',
     emailTaken: 'هذا البريد الإلكتروني مسجّل مسبقاً',
-    weakPassword: 'كلمة المرور يجب أن تكون 8 أحرف على الأقل وتحتوي على حروف وأرقام',
+    weakPassword: 'كلمة المرور يجب أن تكون 10 أحرف على الأقل وتحتوي على حروف وأرقام',
     acceptTerms: 'بإنشاء الحساب أنت توافق على الشروط وسياسة الخصوصية.',
     loginRequired: 'الرجاء تسجيل الدخول للمتابعة.',
   },

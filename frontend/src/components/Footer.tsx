@@ -6,13 +6,28 @@ import LanguageSwitcher from './LanguageSwitcher';
 
 export default function Footer() {
   const { dict, fmt } = useI18n();
+  const links = [
+    { href: '/impressum/', label: dict.nav2.imprint },
+    { href: '/datenschutz/', label: dict.nav2.privacy },
+    { href: '/agb/', label: dict.nav2.terms },
+    { href: '/inseratsregeln/', label: dict.nav2.policy },
+    { href: '/barrierefreiheit/', label: dict.nav2.accessibility },
+    { href: '/melden/', label: dict.nav2.report },
+    { href: '/kontakt/', label: dict.nav2.contact },
+    { href: '/about/', label: dict.nav.about },
+  ];
   return (
     <footer className="mt-16 border-t border-slate-200 bg-white pb-24 pt-10 dark:border-slate-800 dark:bg-slate-950 md:pb-10">
-      <div className="container-page flex flex-col gap-6 text-sm text-slate-600 dark:text-slate-400 sm:flex-row sm:items-center sm:justify-between">
-        <p>{fmt(dict.footer.rights, { year: new Date().getFullYear() })}</p>
-        <div className="flex flex-wrap items-center gap-4">
-          <Link href="/about/" className="hover:text-slate-900 dark:hover:text-white">{dict.nav.about}</Link>
-          <Link href="/legal/" className="hover:text-slate-900 dark:hover:text-white">{dict.nav.legal}</Link>
+      <div className="container-page flex flex-col gap-6 text-sm text-slate-600 dark:text-slate-400">
+        <nav aria-label={dict.nav2.more} className="flex flex-wrap gap-x-5 gap-y-2">
+          {links.map((l) => (
+            <Link key={l.href} href={l.href} className="underline-offset-4 hover:text-slate-900 hover:underline dark:hover:text-white">
+              {l.label}
+            </Link>
+          ))}
+        </nav>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <p>{fmt(dict.footer.rights, { year: new Date().getFullYear() })}</p>
           <LanguageSwitcher />
         </div>
       </div>

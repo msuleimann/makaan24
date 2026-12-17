@@ -1,16 +1,14 @@
 'use client';
 
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { api, onUnauthorized, tokenStore } from './api';
+import { api, onSession, refreshSession } from './api';
 import type { User } from './types';
 
 interface AuthValue {
   user: User | null;
   ready: boolean;
-  login: (email: string, password: string) => Promise<void>;
-  register: (data: { name: string; email: string; password: string; phone?: string }) => Promise<void>;
-  logout: () => void;
-  setUser: (u: User) => void;
+  setUser: (u: User | null) => void;
+  logout: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthValue | null>(null);
@@ -20,41 +18,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    const off = onUnauthorized(() => setUser(null));
-    if (!tokenStore.get()) {
-      setReady(true);
-      return () => {
-        off();
-      };
-    }
-    api
-      .profile()
-      .then(setUser)
-      .catch(() => setUser(null))
-      .finally(() => setReady(true));
+    const off = onSession(setUser);
+    // Restore the session from the HttpOnly cookie (web) or secure storage (app).
+    refreshSession().finally(() => setReady(true));
     return () => {
       off();
     };
   }, []);
 
-  const login = useCallback(async (email: string, password: string) => {
-    const res = await api.login(email, password);
-    tokenStore.set(res.token);
-    setUser(res.user);
+  const logout = useCallback(async () => {
+    await api.logout();
   }, []);
 
-  const register = useCallback(async (data: { name: string; email: string; password: string; phone?: string }) => {
-    const res = await api.register(data);
-    tokenStore.set(res.token);
-    setUser(res.user);
-  }, []);
-
-  const logout = useCallback(() => {
-    tokenStore.set(null);
-    setUser(null);
-  }, []);
-
-  const value = useMemo(() => ({ user, ready, login, register, logout, setUser }), [user, ready, login, register, logout]);
+  const value = useMemo(() => ({ user, ready, setUser, logout }), [user, ready, logout]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
@@ -63,3 +39,5 @@ export function useAuth() {
   if (!ctx) throw new Error('useAuth must be used inside AuthProvider');
   return ctx;
 }
+
+export const isStaff = (u: User | null) => !!u && (u.role === 'ADMIN' || u.role === 'MODERATOR');

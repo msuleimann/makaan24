@@ -5,6 +5,7 @@ import { FiChevronLeft, FiChevronRight } from 'react-icons/fi';
 import { useI18n } from '@/i18n';
 import type { PropertyImage } from '@/lib/types';
 
+
 /** Swipeable photo gallery (CSS scroll-snap, works with touch and RTL). */
 export default function Gallery({ images, title }: { images: PropertyImage[]; title: string }) {
   const { dict, fmt, dir } = useI18n();

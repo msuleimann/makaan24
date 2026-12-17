@@ -4,6 +4,7 @@ import { ReactNode, useEffect } from 'react';
 import { I18nProvider } from '@/i18n';
 import { AuthProvider } from '@/lib/auth';
 import { ThemeProvider } from '@/lib/theme';
+import Banners from './Banners';
 import BottomNav from './BottomNav';
 import Footer from './Footer';
 import Header from './Header';
@@ -30,7 +31,10 @@ export default function AppShell({ children }: { children: ReactNode }) {
         <AuthProvider>
           <div className="flex min-h-screen flex-col">
             <Header />
-            <main className="flex-1">{children}</main>
+            <Banners />
+            <main id="main" className="flex-1" tabIndex={-1}>
+              {children}
+            </main>
             <Footer />
             <BottomNav />
           </div>

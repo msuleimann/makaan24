@@ -102,7 +102,7 @@ const en = {
   },
   types: { APARTMENT: 'Apartment', HOUSE: 'House', VILLA: 'Villa', OFFICE: 'Office', LAND: 'Land', COMMERCIAL: 'Commercial', OTHER: 'Other' },
   purposes: { SALE: 'For sale', RENT: 'For rent' },
-  statuses: { AVAILABLE: 'Available', SOLD: 'Sold', RENTED: 'Rented', PENDING: 'Reserved' },
+  statuses: { DRAFT: 'Draft', PENDING_REVIEW: 'In review', PUBLISHED: 'Published', REJECTED: 'Rejected', PAUSED: 'Paused', SOLD: 'Sold', RENTED: 'Rented', EXPIRED: 'Expired', ARCHIVED: 'Archived' } as Record<string, string>,
   currencies: { USD: 'US dollar ($)', EUR: 'Euro (€)', SYP: 'Syrian pound (SYP)' },
   features: {
     parking: 'Parking',
@@ -119,6 +119,8 @@ const en = {
     storage: 'Storage room',
     sea_view: 'Sea view',
     pets_allowed: 'Pets allowed',
+    barrier_free: 'Step-free access',
+    fitted_kitchen: 'Fitted kitchen',
   } as Record<string, string>,
   form: {
     newTitle: 'Add a new listing',
@@ -175,7 +177,7 @@ const en = {
     name: 'Full name',
     email: 'Email',
     password: 'Password',
-    passwordHint: 'At least 8 characters with letters and numbers',
+    passwordHint: 'At least 10 characters with letters and numbers',
     phone: 'Phone / WhatsApp',
     phoneHint: 'Shown on your listings so buyers can contact you',
     submitLogin: 'Log in',
@@ -184,7 +186,7 @@ const en = {
     haveAccount: 'Already have an account?',
     invalidCredentials: 'Email or password is incorrect',
     emailTaken: 'This email is already registered',
-    weakPassword: 'Password needs at least 8 characters with letters and numbers',
+    weakPassword: 'Password needs at least 10 characters with letters and numbers',
     acceptTerms: 'By signing up you accept our terms and privacy policy.',
     loginRequired: 'Please log in to continue.',
   },
@@ -217,5 +219,5 @@ const en = {
   footer: { rights: '© {year} Makaan24. All rights reserved.' },
 };
 
-export type Dictionary = typeof en;
+export type BaseDictionary = typeof en;
 export default en;

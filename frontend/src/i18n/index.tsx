@@ -3,14 +3,22 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import ar from './ar';
 import de from './de';
-import en, { Dictionary } from './en';
+import en, { BaseDictionary } from './en';
+import extraAr from './extra.ar';
+import extraDe from './extra.de';
+import extraEn, { ExtraDictionary } from './extra.en';
 
-export const LOCALES = { ar, de, en } as const;
+export type Dictionary = BaseDictionary & ExtraDictionary;
+export const LOCALES: Record<'ar' | 'de' | 'en', Dictionary> = {
+  ar: { ...ar, ...extraAr },
+  de: { ...de, ...extraDe },
+  en: { ...en, ...extraEn },
+};
 export type Locale = keyof typeof LOCALES;
 export const LOCALE_LIST: Locale[] = ['ar', 'de', 'en'];
 const STORAGE_KEY = 'makaan24.locale';
 
-const fallback = (process.env.NEXT_PUBLIC_DEFAULT_LOCALE as Locale) || 'ar';
+const fallback = (process.env.NEXT_PUBLIC_DEFAULT_LOCALE as Locale) || 'de';
 
 function detectLocale(): Locale {
   try {
