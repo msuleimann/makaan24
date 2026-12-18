@@ -1,32 +1,187 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
 generator client {
-  provider = "prisma-client-js"
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
 }
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
 }
 
+// ───────────────────────────── Accounts & security ─────────────────────────────
+
+/// USER = private person, AGENT = commercial advertiser (agency member),
+/// MODERATOR = reviews content, ADMIN = full administration.
 enum UserRole {
   USER
   AGENT
+  MODERATOR
   ADMIN
 }
 
-model User {
-  id        String     @id @default(uuid())
-  email     String     @unique
-  password  String
-  name      String
-  phone     String?
-  role      UserRole   @default(USER)
-  properties Property[]
-  createdAt DateTime   @default(now())
-  updatedAt DateTime   @updatedAt
+enum AccountStatus {
+  ACTIVE
+  SUSPENDED
+  BANNED
 }
+
+model User {
+  id                 String        @id @default(uuid())
+  email              String        @unique
+  emailVerifiedAt    DateTime?
+  /// argon2id hash (legacy bcrypt hashes are upgraded on the next successful login)
+  password           String
+  name               String
+  /// Private account phone, never shown publicly.
+  phone              String?
+  /// Phone number the user explicitly chose to publish on listings (opt-in).
+  publicPhone        String?
+  role               UserRole      @default(USER)
+  status             AccountStatus @default(ACTIVE)
+  suspendedUntil     DateTime?
+  statusReason       String?
+  /// Bumped to invalidate all access tokens (logout everywhere, password change, role change).
+  tokenVersion       Int           @default(0)
+  mfaEnabled         Boolean       @default(false)
+  /// TOTP secret, AES-256-GCM encrypted with MFA_ENCRYPTION_KEY.
+  mfaSecret          String?
+  locale             String        @default("de")
+  lastLoginAt        DateTime?
+  properties         Property[]
+  sessions           Session[]
+  tokens             VerificationToken[]
+  recoveryCodes      RecoveryCode[]
+  favorites          Favorite[]
+  savedSearches      SavedSearch[]
+  notifications      Notification[]
+  agencyMemberships  AgencyMember[]
+  conversationsAsBuyer  Conversation[] @relation("buyer")
+  conversationsAsSeller Conversation[] @relation("seller")
+  messages           Message[]
+  blocks             UserBlock[]   @relation("blocker")
+  blockedBy          UserBlock[]   @relation("blocked")
+  orders             Order[]
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+}
+
+/// One row per refresh token. Rotation creates a new row in the same family;
+/// presenting a revoked token revokes the whole family (reuse detection).
+model Session {
+  id          String    @id @default(uuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  familyId    String
+  tokenHash   String    @unique
+  replacedById String?
+  revokedAt   DateTime?
+  revokeReason String?
+  expiresAt   DateTime
+  /// Shortened user agent for the "devices" list. No IP addresses are stored.
+  userAgent   String?
+  lastUsedAt  DateTime  @default(now())
+  createdAt   DateTime  @default(now())
+
+  @@index([userId])
+  @@index([familyId])
+}
+
+enum TokenType {
+  EMAIL_VERIFY
+  PASSWORD_RESET
+  EMAIL_CHANGE
+  ACCOUNT_SETUP
+}
+
+/// Single-use, short-lived tokens. Only a SHA-256 hash of the token is stored.
+model VerificationToken {
+  id        String    @id @default(uuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      TokenType
+  tokenHash String    @unique
+  newEmail  String?
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, type])
+}
+
+model RecoveryCode {
+  id       String    @id @default(uuid())
+  userId   String
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash String
+  usedAt   DateTime?
+
+  @@index([userId])
+}
+
+/// Audit trail for security-relevant and administrative actions. Never contains secrets.
+model AuditLog {
+  id         String   @id @default(uuid())
+  actorId    String?
+  action     String
+  targetType String?
+  targetId   String?
+  reason     String?
+  meta       Json?
+  createdAt  DateTime @default(now())
+
+  @@index([actorId, createdAt])
+  @@index([targetType, targetId])
+  @@index([createdAt])
+}
+
+// ───────────────────────────── Agencies ─────────────────────────────
+
+enum VerificationStatus {
+  UNVERIFIED
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum AgencyRole {
+  OWNER
+  STAFF
+}
+
+model Agency {
+  id                 String             @id @default(uuid())
+  name               String
+  /// Legal provider information shown on the agency's listings (commercial advertisers).
+  legalName          String
+  address            String
+  email              String
+  phone              String?
+  registerInfo       String?
+  vatId              String?
+  /// Licence statement provided by the agency, e.g. permission under §34c GewO and authority.
+  licenseInfo        String?
+  verificationStatus VerificationStatus @default(UNVERIFIED)
+  verificationNote   String?
+  verifiedAt         DateTime?
+  members            AgencyMember[]
+  properties         Property[]
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+}
+
+model AgencyMember {
+  agencyId  String
+  userId    String
+  role      AgencyRole @default(STAFF)
+  agency    Agency     @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime   @default(now())
+
+  @@id([agencyId, userId])
+  @@index([userId])
+}
+
+// ───────────────────────────── Listings ─────────────────────────────
 
 enum PropertyType {
   APARTMENT
@@ -38,50 +193,171 @@ enum PropertyType {
   OTHER
 }
 
+/// Listing lifecycle. Only PUBLISHED listings are publicly visible.
 enum PropertyStatus {
-  AVAILABLE
+  DRAFT
+  PENDING_REVIEW
+  PUBLISHED
+  REJECTED
+  PAUSED
   SOLD
   RENTED
-  PENDING
+  EXPIRED
+  ARCHIVED
+}
+
+enum ListingPurpose {
+  SALE
+  RENT
+}
+
+enum RentPeriod {
+  MONTHLY
+  SHORT_TERM
+}
+
+enum Currency {
+  SYP
+  USD
+  EUR
+}
+
+enum CountryCode {
+  DE
+  SY
+  OTHER
+}
+
+/// Energy performance certificate (Germany, § 87 GEG / GModG).
+enum EnergyCertificateType {
+  NONE_AVAILABLE
+  NOT_REQUIRED
+  DEMAND
+  CONSUMPTION
 }
 
 model Property {
-  id          String           @id @default(uuid())
-  title       String
-  description String
-  price       Float
-  area        Float
-  bedrooms    Int
-  bathrooms   Int
-  type        PropertyType
-  status      PropertyStatus   @default(AVAILABLE)
-  address     String
-  city        String
-  country     String
-  userId      String
-  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
-  images      PropertyImage[]
-  features    PropertyFeature[]
-  createdAt   DateTime         @default(now())
-  updatedAt   DateTime         @updatedAt
+  id                 String             @id @default(uuid())
+  title              String
+  description        String
+  purpose            ListingPurpose     @default(SALE)
+  rentPeriod         RentPeriod?
+  /// SALE: purchase price. RENT: base rent (Kaltmiete in Germany).
+  price              Float
+  currency           Currency           @default(USD)
+  serviceCharges     Float?
+  heatingCosts       Float?
+  heatingInServiceCharges Boolean       @default(false)
+  deposit            Float?
+  /// Buyer's commission, e.g. "3,57 % inkl. MwSt." (free text, SALE only)
+  commission         String?
+  area               Float
+  rooms              Float?
+  bedrooms           Int
+  bathrooms          Int
+  constructionYear   Int?
+  type               PropertyType
+  status             PropertyStatus     @default(DRAFT)
+  statusReason       String?
+  countryCode        CountryCode        @default(OTHER)
+  country            String
+  city               String
+  district           String?
+  postalCode         String?
+  /// Language-independent place keys (see src/places/places.data.ts); null when the place is not in the gazetteer.
+  regionKey          String?
+  cityKey            String?
+  districtKey        String?
+  /// Demo/sample data created by `seed --demo`; always labelled in the interface.
+  isDemo             Boolean            @default(false)
+  /// Street and house number. Only public when showExactAddress = true.
+  address            String
+  showExactAddress   Boolean            @default(false)
+  /// Approximate position (rounded to ~500 m) – never the exact coordinates.
+  latApprox          Float?
+  lngApprox          Float?
+  showPhone          Boolean            @default(false)
+  /// Advertiser agreed to be contacted via WhatsApp on the public phone (only with showPhone).
+  showWhatsapp       Boolean            @default(false)
+  // Germany: energy certificate details (GEG §87)
+  energyCertificateType EnergyCertificateType?
+  /// Residential: energy value. Non-residential: final energy for HEAT (kWh/(m²·a)).
+  energyValue        Float?
+  /// Non-residential only: final energy for ELECTRICITY, shown separately (§ 87(1) no. 2/3 GEG).
+  energyValueElectricity Float?
+  energyCarrier      String?
+  energyClass        String?
+  // Search & quality
+  searchText         String             @default("")
+  contentHash        String?
+  reviewFlags        String[]           @default([])
+  featuredUntil      DateTime?
+  publishedAt        DateTime?
+  expiresAt          DateTime?
+  userId             String
+  user               User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  agencyId           String?
+  agency             Agency?            @relation(fields: [agencyId], references: [id], onDelete: SetNull)
+  images             PropertyImage[]
+  features           PropertyFeature[]
+  favorites          Favorite[]
+  conversations      Conversation[]
+  views              PropertyViewDaily[]
+  priceChanges       PriceChange[]
+  orders             Order[]
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  @@index([status, createdAt])
+  @@index([status, purpose, currency, price])
+  @@index([city])
+  @@index([postalCode])
+  @@index([userId])
+  @@index([contentHash])
+  @@index([expiresAt])
+  @@index([cityKey])
+  @@index([districtKey])
+  @@index([regionKey])
+}
+
+/// Price changes recorded after a listing was first published. Only real edits are stored; nothing is estimated.
+model PriceChange {
+  id         String   @id @default(uuid())
+  propertyId String
+  property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  oldPrice   Float
+  newPrice   Float
+  /// The listing's currency at the time; a currency change is recorded as its own row, never converted.
+  oldCurrency Currency
+  newCurrency Currency
+  changedAt  DateTime @default(now())
+
+  @@index([propertyId, changedAt])
 }
 
 model PropertyImage {
   id         String   @id @default(uuid())
-  url        String
+  /// Random storage file name (uuid.webp). Served through the media endpoint with access checks.
+  storageKey String   @unique
+  width      Int
+  height     Int
+  bytes      Int
+  position   Int      @default(0)
   propertyId String
   property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
+
+  @@index([propertyId, position])
 }
 
 model Feature {
-  id          String           @id @default(uuid())
-  name        String           @unique
+  id          String            @id @default(uuid())
+  name        String            @unique
   description String?
   properties  PropertyFeature[]
-  createdAt   DateTime         @default(now())
-  updatedAt   DateTime         @updatedAt
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
 }
 
 model PropertyFeature {
@@ -93,3 +369,215 @@ model PropertyFeature {
   @@id([propertyId, featureId])
 }
 
+/// Aggregated daily view counter. No personal data (no IP, no user id).
+model PropertyViewDaily {
+  propertyId String
+  day        DateTime @db.Date
+  count      Int      @default(0)
+  property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@id([propertyId, day])
+}
+
+// ───────────────────────────── Engagement ─────────────────────────────
+
+model Favorite {
+  userId     String
+  propertyId String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+
+  @@id([userId, propertyId])
+  @@index([propertyId])
+}
+
+model SavedSearch {
+  id             String    @id @default(uuid())
+  userId         String
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name           String
+  params         Json
+  alertsEnabled  Boolean   @default(false)
+  lastCheckedAt  DateTime  @default(now())
+  createdAt      DateTime  @default(now())
+
+  @@index([userId])
+}
+
+model Notification {
+  id        String    @id @default(uuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String
+  data      Json?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, readAt, createdAt])
+}
+
+model Conversation {
+  id            String    @id @default(uuid())
+  propertyId    String
+  property      Property  @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  /// null after the interested person deleted their account (the conversation stays for the other party).
+  buyerId       String?
+  buyer         User?     @relation("buyer", fields: [buyerId], references: [id], onDelete: SetNull)
+  /// null after the advertiser deleted their account.
+  sellerId      String?
+  seller        User?     @relation("seller", fields: [sellerId], references: [id], onDelete: SetNull)
+  messages      Message[]
+  lastMessageAt DateTime  @default(now())
+  createdAt     DateTime  @default(now())
+
+  @@unique([propertyId, buyerId])
+  @@index([buyerId, lastMessageAt])
+  @@index([sellerId, lastMessageAt])
+}
+
+model Message {
+  id             String       @id @default(uuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  /// null when the sender deleted their account (message text stays visible to the other party).
+  senderId       String?
+  sender         User?        @relation(fields: [senderId], references: [id], onDelete: SetNull)
+  body           String
+  readAt         DateTime?
+  createdAt      DateTime     @default(now())
+
+  @@index([conversationId, createdAt])
+}
+
+model UserBlock {
+  blockerId String
+  blockedId String
+  blocker   User     @relation("blocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked   User     @relation("blocked", fields: [blockedId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([blockerId, blockedId])
+}
+
+// ───────────────────────────── Notices, appeals, support (DSA) ─────────────────────────────
+
+enum ReportTarget {
+  LISTING
+  USER
+  MESSAGE
+}
+
+enum ReportStatus {
+  OPEN
+  ACTION_TAKEN
+  DISMISSED
+}
+
+/// Notice about potentially illegal content or policy violations (DSA Art. 16). No account required.
+model Report {
+  id             String       @id @default(uuid())
+  /// Short code given to the reporter to follow up.
+  trackingCode   String       @unique
+  targetType     ReportTarget
+  targetId       String
+  category       String
+  explanation    String
+  reporterName   String?
+  reporterEmail  String?
+  reporterId     String?
+  goodFaith      Boolean      @default(true)
+  status         ReportStatus @default(OPEN)
+  decision       String?
+  decisionReason String?
+  decidedById    String?
+  decidedAt      DateTime?
+  createdAt      DateTime     @default(now())
+
+  @@index([status, createdAt])
+  @@index([targetType, targetId])
+}
+
+enum AppealStatus {
+  OPEN
+  UPHELD
+  REVERSED
+}
+
+/// Complaint against a moderation decision (DSA Art. 20), reviewed by a human.
+model Appeal {
+  id             String       @id @default(uuid())
+  userId         String
+  targetType     ReportTarget
+  targetId       String
+  text           String
+  status         AppealStatus @default(OPEN)
+  decisionReason String?
+  decidedById    String?
+  decidedAt      DateTime?
+  createdAt      DateTime     @default(now())
+
+  @@index([status, createdAt])
+  @@index([userId])
+}
+
+enum ContactTopic {
+  SUPPORT
+  ACCESSIBILITY
+  PRIVACY
+  LEGAL
+  AUTHORITY
+  SECURITY
+}
+
+/// Contact form for support, accessibility barriers, data protection requests and authorities (DSA Art. 11/12).
+model ContactRequest {
+  id        String       @id @default(uuid())
+  topic     ContactTopic
+  name      String?
+  email     String
+  message   String
+  userId    String?
+  handledAt DateTime?
+  createdAt DateTime     @default(now())
+
+  @@index([topic, handledAt])
+}
+
+// ───────────────────────────── Payments (feature-flagged, sandbox only) ─────────────────────────────
+
+enum OrderStatus {
+  PENDING
+  PAID
+  FAILED
+  CANCELED
+  REFUNDED
+}
+
+model Order {
+  id             String      @id @default(uuid())
+  userId         String
+  user           User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  propertyId     String
+  property       Property    @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  product        String
+  amountCents    Int
+  currency       Currency    @default(EUR)
+  status         OrderStatus @default(PENDING)
+  provider       String
+  providerRef    String?     @unique
+  idempotencyKey String      @unique
+  paidAt         DateTime?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  @@index([userId])
+}
+
+/// Processed payment-provider events, used to ignore duplicate webhooks.
+model WebhookEvent {
+  id         String   @id
+  provider   String
+  type       String
+  receivedAt DateTime @default(now())
+}

@@ -1,0 +1,32 @@
+# Local development database only. Data lives in the named volume `dev-db` and survives restarts.
+# Port is configurable (default 55432 because 5432 is often taken on macOS):
+#   DEV_DB_PORT=55432 docker compose -p makaan24 -f docker-compose.dev.yml up -d
+# Stop WITHOUT deleting data:  docker compose -p makaan24 -f docker-compose.dev.yml stop
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: makaan
+      POSTGRES_PASSWORD: makaan
+      POSTGRES_DB: makaan24
+    ports:
+      - "127.0.0.1:${DEV_DB_PORT:-55432}:5432"
+    volumes:
+      - dev-db:/var/lib/postgresql/data
+      - ./scripts/dev-db-init.sql:/docker-entrypoint-initdb.d/10-test-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U makaan -d makaan24"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # Local mail catcher: every email the API sends in development is visible at http://localhost:8025
+  # (nothing is delivered to real inboxes).
+  mail:
+    image: axllent/mailpit:v1.21
+    ports:
+      - "127.0.0.1:${DEV_MAIL_UI_PORT:-8025}:8025"
+      - "127.0.0.1:${DEV_SMTP_PORT:-1025}:1025"
+
+volumes:
+  dev-db:

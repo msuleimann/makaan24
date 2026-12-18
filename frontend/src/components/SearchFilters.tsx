@@ -1,180 +1,235 @@
 'use client';
 
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { FormEvent, useEffect, useState } from 'react';
+import { useI18n } from '@/i18n';
+import { api } from '@/lib/api';
+import { currenciesFor, isMarket, MARKET_CODES, MARKETS } from '@/lib/market';
+import { plural } from '@/lib/plural';
+import { changeCountry, impliedCurrency, toApi, toQueryString, validate, type Filters, type RemovedField } from '@/lib/search-state';
+import { PROPERTY_TYPES } from '@/lib/types';
+import PlaceInput from './PlaceInput';
 
-type PropertyType = 'ALL' | 'APARTMENT' | 'VILLA' | 'OFFICE' | 'COMMERCIAL' | 'LAND';
+/**
+ * The full filter form (sidebar on wide screens, sheet on phones). Works on a draft; the submit button
+ * shows the real number of matching listings for the draft before applying it.
+ */
+export default function SearchFilters({
+  initial,
+  onApply,
+  onReset,
+  idPrefix = 'f',
+  appliedTotal,
+}: {
+  initial: Filters;
+  onApply: (f: Filters, removed: RemovedField[]) => void;
+  onReset: () => void;
+  idPrefix?: string;
+  /**
+   * Result count of the applied filters, reused while the draft is unchanged: a number when the page has it,
+   * null while the page is still loading it (then no own request), undefined when the page does not provide it.
+   */
+  appliedTotal?: number | null;
+}) {
+  const { dict, fmt } = useI18n();
+  const t = dict.ux.filters;
+  const [draft, setDraft] = useState<Filters>(initial);
+  const [removed, setRemoved] = useState<RemovedField[]>([]);
+  const [count, setCount] = useState<number | null>(null);
+  const [showErrors, setShowErrors] = useState(false);
+  const errors = validate(draft);
+  const valid = Object.keys(errors).length === 0;
 
-const SearchFilters = () => {
-  const router = useRouter();
-  const [city, setCity] = useState<string>('');
-  const [minPrice, setMinPrice] = useState<string>('');
-  const [maxPrice, setMaxPrice] = useState<string>('');
-  const [bedrooms, setBedrooms] = useState<string>('');
-  const [propertyType, setPropertyType] = useState<PropertyType>('ALL');
-  const [minArea, setMinArea] = useState<string>('');
-  const [maxArea, setMaxArea] = useState<string>('');
+  useEffect(() => setDraft(initial), [initial]);
 
-  const handleSearch = () => {
-    const params = new URLSearchParams();
-    
-    if (city) params.append('city', city);
-    if (minPrice) params.append('minPrice', minPrice);
-    if (maxPrice) params.append('maxPrice', maxPrice);
-    if (bedrooms) params.append('bedrooms', bedrooms);
-    if (propertyType !== 'ALL') params.append('type', propertyType);
-    if (minArea) params.append('minArea', minArea);
-    if (maxArea) params.append('maxArea', maxArea);
+  // Live result count for the draft (debounced), so the button tells what will happen.
+  const unchanged = toQueryString({ ...draft, page: undefined, sort: undefined }) === toQueryString({ ...initial, page: undefined, sort: undefined });
+  useEffect(() => {
+    if (!valid) return setCount(null);
+    // No extra request on page load: the page already knows how many results the applied filters have.
+    if (unchanged && appliedTotal !== undefined) return setCount(appliedTotal);
+    let live = true;
+    setCount(null);
+    const timer = setTimeout(() => {
+      api
+        .listProperties({ ...toApi(draft, 1), page: 1 })
+        .then((r) => live && setCount(r.meta.total))
+        .catch(() => live && setCount(null));
+    }, 250);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [draft, valid, unchanged, appliedTotal]);
 
-    router.push(`/search?${params.toString()}`);
+  const set = (k: keyof Filters, v: string | undefined) => setDraft((d) => ({ ...d, [k]: v || undefined, page: undefined }));
+  const country = draft.country;
+  const currencies = currenciesFor(country);
+  const fixedCurrency = impliedCurrency(country);
+  const id = (s: string) => `${idPrefix}-${s}`;
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (!valid) return setShowErrors(true);
+    onApply(draft, removed);
+    setRemoved([]);
   };
 
-  const handleReset = () => {
-    setCity('');
-    setMinPrice('');
-    setMaxPrice('');
-    setBedrooms('');
-    setPropertyType('ALL');
-    setMinArea('');
-    setMaxArea('');
-  };
+  const err = (k: keyof typeof errors) =>
+    showErrors && errors[k] ? (
+      <p className="field-error" id={id(`${k}-err`)}>
+        {errors[k] === 'currency' ? t.currencyNeeded : errors[k] === 'range' ? t.minGreaterThanMax : t.invalidNumber}
+      </p>
+    ) : null;
 
-  return (
-    <div className="bg-white dark:bg-gray-800 rounded-lg shadow-lg p-6 mb-8">
-      <h2 className="text-2xl font-bold text-primary-600 dark:text-primary-400 mb-4">البحث المتقدم</h2>
-      
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        <div className="mb-4">
-          <label htmlFor="city" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-            المدينة
-          </label>
-          <select
-            id="city"
-            value={city}
-            onChange={(e) => setCity(e.target.value)}
-            className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-md focus:ring-primary-500 focus:border-primary-500 dark:bg-gray-700 dark:text-white"
-          >
-            <option value="">جميع المدن</option>
-            <option value="دمشق">دمشق</option>
-            <option value="حلب">حلب</option>
-            <option value="اللاذقية">اللاذقية</option>
-            <option value="حمص">حمص</option>
-            <option value="ريف دمشق">ريف دمشق</option>
-          </select>
-        </div>
-
-        <div className="mb-4">
-          <label htmlFor="propertyType" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-            نوع العقار
-          </label>
-          <select
-            id="propertyType"
-            value={propertyType}
-            onChange={(e) => setPropertyType(e.target.value as PropertyType)}
-            className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-md focus:ring-primary-500 focus:border-primary-500 dark:bg-gray-700 dark:text-white"
-          >
-            <option value="ALL">جميع العقارات</option>
-            <option value="APARTMENT">شقة</option>
-            <option value="VILLA">فيلا</option>
-            <option value="OFFICE">مكتب</option>
-            <option value="COMMERCIAL">تجاري</option>
-            <option value="LAND">أرض</option>
-          </select>
-        </div>
-
-        <div className="mb-4">
-          <label htmlFor="bedrooms" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-            عدد غرف النوم
-          </label>
-          <select
-            id="bedrooms"
-            value={bedrooms}
-            onChange={(e) => setBedrooms(e.target.value)}
-            className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-md focus:ring-primary-500 focus:border-primary-500 dark:bg-gray-700 dark:text-white"
-          >
-            <option value="">الكل</option>
-            <option value="1">1+</option>
-            <option value="2">2+</option>
-            <option value="3">3+</option>
-            <option value="4">4+</option>
-            <option value="5">5+</option>
-          </select>
-        </div>
-
-        <div className="mb-4">
-          <label htmlFor="minPrice" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-            السعر الأدنى
-          </label>
-          <input
-            type="number"
-            id="minPrice"
-            value={minPrice}
-            onChange={(e) => setMinPrice(e.target.value)}
-            placeholder="السعر الأدنى"
-            className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-md focus:ring-primary-500 focus:border-primary-500 dark:bg-gray-700 dark:text-white"
-          />
-        </div>
-
-        <div className="mb-4">
-          <label htmlFor="maxPrice" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-            السعر الأقصى
-          </label>
-          <input
-            type="number"
-            id="maxPrice"
-            value={maxPrice}
-            onChange={(e) => setMaxPrice(e.target.value)}
-            placeholder="السعر الأقصى"
-            className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-md focus:ring-primary-500 focus:border-primary-500 dark:bg-gray-700 dark:text-white"
-          />
-        </div>
-
-        <div className="mb-4">
-          <label htmlFor="minArea" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-            المساحة الأدنى (م²)
-          </label>
-          <input
-            type="number"
-            id="minArea"
-            value={minArea}
-            onChange={(e) => setMinArea(e.target.value)}
-            placeholder="المساحة الأدنى"
-            className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-md focus:ring-primary-500 focus:border-primary-500 dark:bg-gray-700 dark:text-white"
-          />
-        </div>
-
-        <div className="mb-4">
-          <label htmlFor="maxArea" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-            المساحة الأقصى (م²)
-          </label>
-          <input
-            type="number"
-            id="maxArea"
-            value={maxArea}
-            onChange={(e) => setMaxArea(e.target.value)}
-            placeholder="المساحة الأقصى"
-            className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-md focus:ring-primary-500 focus:border-primary-500 dark:bg-gray-700 dark:text-white"
-          />
-        </div>
-      </div>
-
-      <div className="flex justify-center mt-6 space-x-4 rtl:space-x-reverse">
-        <button
-          onClick={handleSearch}
-          className="px-6 py-2 bg-primary-600 text-white rounded-md hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 transition-colors"
-        >
-          بحث
-        </button>
-        <button
-          onClick={handleReset}
-          className="px-6 py-2 bg-gray-200 text-gray-800 dark:bg-gray-700 dark:text-gray-200 rounded-md hover:bg-gray-300 dark:hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-gray-500 focus:ring-offset-2 transition-colors"
-        >
-          إعادة ضبط
-        </button>
-      </div>
+  const numberInput = (k: 'minPrice' | 'maxPrice' | 'minArea' | 'maxArea', label: string, group: string) => (
+    <div>
+      <label className="label" htmlFor={id(k)}>{label}</label>
+      <input
+        id={id(k)}
+        aria-label={`${group}: ${label}`}
+        className="input num"
+        type="text"
+        inputMode="decimal"
+        autoComplete="off"
+        dir="ltr"
+        value={draft[k] ?? ''}
+        onChange={(e) => set(k, e.target.value)}
+        aria-invalid={showErrors && !!errors[k]}
+        aria-describedby={errors[k] ? id(`${k}-err`) : undefined}
+      />
+      {err(k)}
     </div>
   );
-};
 
-export default SearchFilters;
+  const buttonText =
+    count === null ? t.counting : count === 0 ? t.showNone : count === 1 ? t.showOne : fmt(t.show, { count });
 
+  return (
+    <form onSubmit={submit} className="flex h-full flex-col" noValidate>
+      <div className="flex-1 space-y-5">
+        <fieldset>
+          <legend className="label">{t.purpose}</legend>
+          <div className="segmented w-full" role="group">
+            {[['', t.any], ['SALE', t.buy], ['RENT', t.rent]].map(([v, l]) => (
+              <button key={v || 'any'} type="button" aria-pressed={(draft.purpose ?? '') === v} onClick={() => set('purpose', v)}>
+                {l}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+
+        <div>
+          <label className="label" htmlFor={id('country')}>{t.country}</label>
+          <select
+            id={id('country')}
+            className="input"
+            value={country ?? ''}
+            onChange={(e) => {
+              const { next, removed: r } = changeCountry(draft, e.target.value || undefined);
+              setDraft(next);
+              setRemoved(r);
+            }}
+          >
+            <option value="">{dict.ux.market.all}</option>
+            {MARKET_CODES.map((c) => <option key={c} value={c}>{dict.ux.market[c]}</option>)}
+          </select>
+          {removed.length > 0 && (
+            <p className="mt-2 rounded-lg bg-warning-50 px-3 py-2 text-sm text-warning-600 dark:bg-slate-800 dark:text-warning-300" role="status">
+              {fmt(t.countryChanged, { country: country ? dict.ux.market[country as 'SY'] : dict.ux.market.all, fields: removed.map((f) => t.removed[f]).join(dict.meta.dir === 'rtl' ? '، ' : ', ') })}
+            </p>
+          )}
+        </div>
+
+        <PlaceInput
+          id={id('place')}
+          label={dict.ux.place.label}
+          placeholder={country === 'DE' ? dict.ux.place.placeholderDE : dict.ux.place.placeholder}
+          country={country}
+          value={{ place: draft.place, q: draft.q }}
+          onChange={(v) => {
+            const placeCountry = v.place ? (v.place.slice(0, 2).toUpperCase() as 'SY' | 'DE') : undefined;
+            setDraft((d) => {
+              let next: Filters = { ...d, place: v.place, q: v.q, page: undefined };
+              if (placeCountry && placeCountry !== d.country) {
+                const changed = changeCountry(next, placeCountry);
+                next = { ...changed.next, place: v.place };
+                setRemoved(changed.removed.filter((f) => f !== 'place'));
+              }
+              return next;
+            });
+          }}
+        />
+
+        {isMarket(country) && MARKETS[country].postalCode && (
+          <div>
+            <label className="label" htmlFor={id('plz')}>{t.postalCode}</label>
+            <input id={id('plz')} className="input num" inputMode="numeric" maxLength={5} dir="ltr" value={draft.postalCode ?? ''} onChange={(e) => set('postalCode', e.target.value.replace(/\D/g, ''))} />
+          </div>
+        )}
+
+        <div>
+          <label className="label" htmlFor={id('type')}>{t.type}</label>
+          <select id={id('type')} className="input" value={draft.type ?? ''} onChange={(e) => set('type', e.target.value)}>
+            <option value="">{t.any}</option>
+            {PROPERTY_TYPES.map((x) => <option key={x} value={x}>{dict.types[x]}</option>)}
+          </select>
+        </div>
+
+        <fieldset className="space-y-3">
+          <legend className="label">{t.budget}</legend>
+          {fixedCurrency ? (
+            <p className="hint !mt-0">{t.currencyFixed}</p>
+          ) : (
+            <div>
+              <label className="sr-only" htmlFor={id('cur')}>{t.currency}</label>
+              <select
+                id={id('cur')}
+                className="input"
+                value={draft.currency ?? ''}
+                onChange={(e) => set('currency', e.target.value)}
+                aria-invalid={showErrors && !!errors.currency}
+                aria-describedby={id('cur-hint')}
+              >
+                <option value="">{t.chooseCurrency}</option>
+                {currencies.map((c) => <option key={c} value={c}>{dict.currencies[c]}</option>)}
+              </select>
+              <p className="hint" id={id('cur-hint')}>{country === 'SY' ? t.currencyMarketHint : t.currencyNeeded}</p>
+              {err('currency')}
+            </div>
+          )}
+          <div className="grid grid-cols-2 gap-3">
+            {numberInput('minPrice', t.from, t.budget)}
+            {numberInput('maxPrice', t.to, t.budget)}
+          </div>
+          {err('range')}
+          <p className="hint !mt-0">{t.numbersHint}</p>
+        </fieldset>
+
+        <div>
+          <label className="label" htmlFor={id('rooms')}>{t.rooms}</label>
+          <select id={id('rooms')} className="input" value={draft.rooms ?? ''} onChange={(e) => set('rooms', e.target.value)}>
+            <option value="">{t.any}</option>
+            {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{plural(dict.meta.locale, n, dict.ux.card.rooms)}+</option>)}
+          </select>
+        </div>
+
+        <fieldset>
+          <legend className="label">{t.area}</legend>
+          <div className="grid grid-cols-2 gap-3">
+            {numberInput('minArea', t.from, t.area)}
+            {numberInput('maxArea', t.to, t.area)}
+          </div>
+        </fieldset>
+      </div>
+
+      <div className="sticky bottom-0 -mx-1 mt-6 flex gap-2 border-t border-slate-200 bg-slate-50 px-1 pb-1 pt-3 dark:border-slate-800 dark:bg-slate-950">
+        <button type="submit" className="btn-primary flex-1" aria-live="polite">
+          {buttonText}
+        </button>
+        <button type="button" className="btn-ghost" onClick={onReset}>
+          {t.reset}
+        </button>
+      </div>
+    </form>
+  );
+}

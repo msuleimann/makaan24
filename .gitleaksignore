@@ -1,0 +1,19 @@
+# Known false positives in history, reviewed by hand. Each entry is one finding (commit:file:rule:line).
+# backend/test/auth.e2e-spec.ts and frontend/e2e/batch*.mjs: throwaway passwords and a repeated-letter key used only by tests.
+# DATA_ENTRY_GUIDE.md and MACOS_GUIDE.md: curl examples with the placeholder YOUR_JWT_TOKEN.
+# Do not add real secrets here: rotate them and remove them from history instead.
+261c32dcdb6f70a25477a90a2e816101cdb3596b:DATA_ENTRY_GUIDE.md:curl-auth-header:111
+261c32dcdb6f70a25477a90a2e816101cdb3596b:DATA_ENTRY_GUIDE.md:curl-auth-header:91
+261c32dcdb6f70a25477a90a2e816101cdb3596b:MACOS_GUIDE.md:curl-auth-header:139
+4c3e2eaa9bff7991e2366abbc7ab82e2939f812e:frontend/e2e/batch2.mjs:generic-api-key:20
+7ee7e70890ead4a67665814b09d4d35ccc4a2598:backend/test/auth.e2e-spec.ts:generic-api-key:69
+a7385c3da0c47019e82e6245bd1d17b88c1d99f6:frontend/e2e/batch3.mjs:generic-api-key:20
+fd5f9f74d404327852c12d19b86d3fa01ccafc49:backend/test/auth.e2e-spec.ts:generic-api-key:110
+fd5f9f74d404327852c12d19b86d3fa01ccafc49:backend/test/auth.e2e-spec.ts:generic-api-key:111
+fd5f9f74d404327852c12d19b86d3fa01ccafc49:backend/test/auth.e2e-spec.ts:generic-api-key:113
+fd5f9f74d404327852c12d19b86d3fa01ccafc49:backend/test/auth.e2e-spec.ts:generic-api-key:118
+fd5f9f74d404327852c12d19b86d3fa01ccafc49:backend/test/auth.e2e-spec.ts:generic-api-key:123
+fd5f9f74d404327852c12d19b86d3fa01ccafc49:backend/test/auth.e2e-spec.ts:generic-api-key:124
+fd5f9f74d404327852c12d19b86d3fa01ccafc49:backend/test/auth.e2e-spec.ts:generic-api-key:52
+fd5f9f74d404327852c12d19b86d3fa01ccafc49:backend/test/auth.e2e-spec.ts:generic-api-key:63
+fd5f9f74d404327852c12d19b86d3fa01ccafc49:backend/test/auth.e2e-spec.ts:generic-api-key:64

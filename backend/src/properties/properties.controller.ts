@@ -1,140 +1,121 @@
-import {
-  Controller,
-  Get,
-  Post,
-  Body,
-  Patch,
-  Param,
-  Delete,
-  UseGuards,
-  Query,
-  ParseUUIDPipe,
-} from '@nestjs/common';
-import { PropertiesService } from './properties.service';
-import { CreatePropertyDto, UpdatePropertyDto } from './dto/property.dto';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query, UploadedFiles, UseGuards, UseInterceptors } from '@nestjs/common';
+import { FilesInterceptor } from '@nestjs/platform-express';
+import { ApiBody, ApiConsumes, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
+import { memoryStorage } from 'multer';
+import { AuthUser } from '../auth/auth.types';
 import { GetUser } from '../auth/decorators/get-user.decorator';
-import { User } from '@prisma/client';
-import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
+import { OptionalJwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { Auth } from '../auth/guards/roles.guard';
+import { CreatePropertyDto, ListingActionDto, PropertyQueryDto, ReorderImagesDto, UpdatePropertyDto } from './dto/property.dto';
+import { PropertiesService } from './properties.service';
+
+const MAX_FILE_SIZE = Number(process.env.MAX_FILE_SIZE) || 8 * 1024 * 1024;
+const uuid = new ParseUUIDPipe({ version: '4' });
 
 @ApiTags('Properties')
 @Controller('properties')
 export class PropertiesController {
-  constructor(private readonly propertiesService: PropertiesService) {}
-
-  @Post()
-  @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
-  @ApiOperation({ summary: 'إضافة عقار جديد' })
-  @ApiResponse({ status: 201, description: 'تم إنشاء العقار بنجاح' })
-  @ApiResponse({ status: 401, description: 'غير مصرح' })
-  create(@GetUser() user: User, @Body() createPropertyDto: CreatePropertyDto) {
-    return this.propertiesService.create(user.id, createPropertyDto);
-  }
+  constructor(private readonly properties: PropertiesService) {}
 
   @Get()
-  @ApiOperation({ summary: 'الحصول على جميع العقارات مع إمكانية التصفية' })
-  @ApiResponse({ status: 200, description: 'قائمة العقارات' })
-  @ApiQuery({ name: 'page', required: false, description: 'رقم الصفحة' })
-  @ApiQuery({ name: 'limit', required: false, description: 'عدد العناصر في الصفحة' })
-  @ApiQuery({ name: 'minPrice', required: false, description: 'الحد الأدنى للسعر' })
-  @ApiQuery({ name: 'maxPrice', required: false, description: 'الحد الأقصى للسعر' })
-  @ApiQuery({ name: 'minArea', required: false, description: 'الحد الأدنى للمساحة' })
-  @ApiQuery({ name: 'maxArea', required: false, description: 'الحد الأقصى للمساحة' })
-  @ApiQuery({ name: 'bedrooms', required: false, description: 'عدد غرف النوم' })
-  @ApiQuery({ name: 'bathrooms', required: false, description: 'عدد الحمامات' })
-  @ApiQuery({ name: 'type', required: false, description: 'نوع العقار' })
-  @ApiQuery({ name: 'city', required: false, description: 'المدينة' })
-  findAll(@Query() query: any) {
-    return this.propertiesService.findAll(query);
+  @Throttle({ default: { ttl: 60_000, limit: 60 } })
+  search(@Query() query: PropertyQueryDto) {
+    return this.properties.search(query);
   }
 
-  @Get('featured')
-  @ApiOperation({ summary: 'الحصول على العقارات المميزة' })
-  @ApiResponse({ status: 200, description: 'قائمة العقارات المميزة' })
-  @ApiQuery({ name: 'limit', required: false, description: 'عدد العقارات المميزة' })
-  getFeatured(@Query('limit') limit?: string) {
-    const limitNumber = limit ? parseInt(limit, 10) : 6;
-    return this.propertiesService.getFeatured(limitNumber);
+  @Get('map')
+  @Throttle({ default: { ttl: 60_000, limit: 60 } })
+  map(@Query() query: PropertyQueryDto) {
+    return this.properties.mapPoints(query);
   }
 
   @Get('stats')
-  @ApiOperation({ summary: 'الحصول على إحصائيات العقارات' })
-  @ApiResponse({ status: 200, description: 'إحصائيات العقارات' })
-  getStats() {
-    return this.propertiesService.getStats();
+  stats() {
+    return this.properties.stats();
   }
 
-  @Get('my-properties')
-  @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
-  @ApiOperation({ summary: 'الحصول على عقارات المستخدم الحالي' })
-  @ApiResponse({ status: 200, description: 'قائمة عقارات المستخدم' })
-  @ApiResponse({ status: 401, description: 'غير مصرح' })
-  getMyProperties(@GetUser() user: User) {
-    return this.propertiesService.findByUser(user.id);
+  @Get('features')
+  features() {
+    return this.properties.listFeatures();
+  }
+
+  @Get('sitemap')
+  sitemap() {
+    return this.properties.sitemap();
+  }
+
+  @Get('mine')
+  @Auth()
+  mine(@GetUser() user: AuthUser) {
+    return this.properties.findMine(user);
+  }
+
+  @Get('mine/stats')
+  @Auth()
+  mineStats(@GetUser() user: AuthUser) {
+    return this.properties.mineStats(user);
   }
 
   @Get(':id')
-  @ApiOperation({ summary: 'الحصول على عقار محدد' })
-  @ApiResponse({ status: 200, description: 'تفاصيل العقار' })
-  @ApiResponse({ status: 404, description: 'العقار غير موجود' })
-  findOne(@Param('id', ParseUUIDPipe) id: string) {
-    return this.propertiesService.findOne(id);
+  @UseGuards(OptionalJwtAuthGuard)
+  @Throttle({ default: { ttl: 60_000, limit: 120 } })
+  findOne(@Param('id', uuid) id: string, @GetUser() user: AuthUser | null) {
+    return this.properties.findOne(id, user);
+  }
+
+  @Post(':id/view')
+  @HttpCode(200)
+  @Throttle({ default: { ttl: 60_000, limit: 30 } })
+  view(@Param('id', uuid) id: string) {
+    return this.properties.recordView(id);
+  }
+
+  @Post()
+  @Auth()
+  @Throttle({ default: { ttl: 60 * 60_000, limit: 30 } })
+  create(@GetUser() user: AuthUser, @Body() dto: CreatePropertyDto) {
+    return this.properties.create(user, dto);
   }
 
   @Patch(':id')
-  @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
-  @ApiOperation({ summary: 'تحديث عقار' })
-  @ApiResponse({ status: 200, description: 'تم تحديث العقار بنجاح' })
-  @ApiResponse({ status: 401, description: 'غير مصرح' })
-  @ApiResponse({ status: 403, description: 'ممنوع' })
-  @ApiResponse({ status: 404, description: 'العقار غير موجود' })
-  update(
-    @Param('id', ParseUUIDPipe) id: string,
-    @GetUser() user: User,
-    @Body() updatePropertyDto: UpdatePropertyDto,
-  ) {
-    return this.propertiesService.update(id, user.id, user.role, updatePropertyDto);
+  @Auth()
+  update(@Param('id', uuid) id: string, @GetUser() user: AuthUser, @Body() dto: UpdatePropertyDto) {
+    return this.properties.update(id, user, dto);
+  }
+
+  @Post(':id/status')
+  @Auth()
+  @HttpCode(200)
+  transition(@Param('id', uuid) id: string, @GetUser() user: AuthUser, @Body() dto: ListingActionDto) {
+    return this.properties.transition(id, user, dto.action);
   }
 
   @Delete(':id')
-  @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
-  @ApiOperation({ summary: 'حذف عقار' })
-  @ApiResponse({ status: 200, description: 'تم حذف العقار بنجاح' })
-  @ApiResponse({ status: 401, description: 'غير مصرح' })
-  @ApiResponse({ status: 403, description: 'ممنوع' })
-  @ApiResponse({ status: 404, description: 'العقار غير موجود' })
-  remove(@Param('id', ParseUUIDPipe) id: string, @GetUser() user: User) {
-    return this.propertiesService.remove(id, user.id, user.role);
+  @Auth()
+  remove(@Param('id', uuid) id: string, @GetUser() user: AuthUser) {
+    return this.properties.remove(id, user);
   }
 
-  @Post(':id/features/:featureId')
-  @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
-  @ApiOperation({ summary: 'إضافة ميزة للعقار' })
-  @ApiResponse({ status: 201, description: 'تم إضافة الميزة بنجاح' })
-  @ApiResponse({ status: 401, description: 'غير مصرح' })
-  addFeature(
-    @Param('id', ParseUUIDPipe) propertyId: string,
-    @Param('featureId', ParseUUIDPipe) featureId: string,
-  ) {
-    return this.propertiesService.addFeature(propertyId, featureId);
+  @Post(':id/images')
+  @Auth()
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({ schema: { type: 'object', properties: { images: { type: 'array', items: { type: 'string', format: 'binary' } } } } })
+  @Throttle({ default: { ttl: 60 * 60_000, limit: 60 } })
+  @UseInterceptors(FilesInterceptor('images', 5, { storage: memoryStorage(), limits: { fileSize: MAX_FILE_SIZE, files: 5, fields: 5, parts: 10 } }))
+  addImages(@Param('id', uuid) id: string, @GetUser() user: AuthUser, @UploadedFiles() files: Express.Multer.File[]) {
+    return this.properties.addImages(id, user, files);
   }
 
-  @Delete(':id/features/:featureId')
-  @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
-  @ApiOperation({ summary: 'إزالة ميزة من العقار' })
-  @ApiResponse({ status: 200, description: 'تم إزالة الميزة بنجاح' })
-  @ApiResponse({ status: 401, description: 'غير مصرح' })
-  removeFeature(
-    @Param('id', ParseUUIDPipe) propertyId: string,
-    @Param('featureId', ParseUUIDPipe) featureId: string,
-  ) {
-    return this.propertiesService.removeFeature(propertyId, featureId);
+  @Patch(':id/images/order')
+  @Auth()
+  reorder(@Param('id', uuid) id: string, @GetUser() user: AuthUser, @Body() dto: ReorderImagesDto) {
+    return this.properties.reorderImages(id, user, dto.imageIds);
+  }
+
+  @Delete(':id/images/:imageId')
+  @Auth()
+  removeImage(@Param('id', uuid) id: string, @Param('imageId', uuid) imageId: string, @GetUser() user: AuthUser) {
+    return this.properties.removeImage(id, imageId, user);
   }
 }
-

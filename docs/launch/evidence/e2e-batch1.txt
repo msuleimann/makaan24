@@ -1,0 +1,9 @@
+PASS test/listings.e2e-spec.ts (27.216 s)
+PASS test/auth.e2e-spec.ts (15.626 s)
+PASS test/trust.e2e-spec.ts (8.904 s)
+
+Test Suites: 3 passed, 3 total
+Tests:       38 passed, 38 total
+Snapshots:   0 total
+Time:        51.994 s
+Ran all test suites.

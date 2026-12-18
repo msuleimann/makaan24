@@ -1,0 +1,208 @@
+# Continuous integration: type checks, lint, tests on a throw-away PostgreSQL, builds,
+# dependency audit, secret scan and container scan. Runs on every push and pull request.
+name: CI
+
+on:
+  push:
+    branches: [main, 'launch/**']
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: makaan
+          POSTGRES_PASSWORD: makaan
+          POSTGRES_DB: makaan24_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U makaan -d makaan24_test" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgresql://makaan:makaan@localhost:5432/makaan24_test
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - run: npx prisma generate
+      - name: Apply migrations to the CI test database
+        run: DATABASE_URL=$TEST_DATABASE_URL npx prisma migrate deploy
+      - name: Schema drift check (migrations match schema.prisma)
+        run: DATABASE_URL=$TEST_DATABASE_URL npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code
+      - run: npx tsc --noEmit -p tsconfig.json
+      - run: npm run lint
+      - run: npm test
+      - run: npm run test:e2e
+      - run: npm run build
+      - name: Dependency audit (production, high+)
+        run: npm audit --omit=dev --audit-level=high
+
+  frontend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run type-check
+      - run: npm run lint
+      - run: npm run check:legal
+      - name: Build web (SSR)
+        run: npm run build
+      - name: Build app (static export for Capacitor)
+        run: npm run build:app
+      - name: Dependency audit (production, high+)
+        run: npm audit --omit=dev --audit-level=high
+
+  browser:
+    # End-to-end smoke test in Chromium: register → verify mail → listing with photo → SSR page → DSA report,
+    # Arabic RTL on mobile, axe accessibility checks and the strict CSP.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    needs: [backend, frontend]
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: makaan
+          POSTGRES_PASSWORD: makaan
+          POSTGRES_DB: makaan24
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U makaan -d makaan24" --health-interval 5s --health-timeout 5s --health-retries 20
+      mailpit:
+        image: axllent/mailpit:v1.21
+        ports: ['1025:1025', '8025:8025']
+    env:
+      DATABASE_URL: postgresql://makaan:makaan@localhost:5432/makaan24
+      APP_ENV: development
+      SMTP_URL: smtp://localhost:1025
+      MAIL_FROM: Makaan24 <noreply@makaan24.local>
+      WEB_URL: http://localhost:3000
+      CORS_ORIGINS: http://localhost:3000
+      PORT: 3001
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: API (migrations, demo data, start)
+        working-directory: backend
+        run: |
+          npm ci
+          npx prisma migrate deploy
+          npm run build
+          node dist/seed.js --demo > /dev/null
+          nohup node dist/main > ../api.log 2>&1 &
+      - name: Web (SSR build, start)
+        working-directory: frontend
+        env:
+          INTERNAL_API_URL: http://localhost:3001/api
+        run: |
+          npm ci
+          npm run build
+          npm run prestart
+          (cd .next/standalone && PORT=3000 HOSTNAME=127.0.0.1 nohup node server.js > ../../../web.log 2>&1 &)
+      - name: Wait for both servers
+        run: |
+          for i in $(seq 1 60); do curl -fsS http://localhost:3001/api/health/ready >/dev/null && curl -fsS http://localhost:3000/ >/dev/null && exit 0; sleep 2; done
+          exit 1
+      - name: Smoke test (Chromium)
+        working-directory: frontend
+        run: |
+          npm i --no-save playwright@1.63.0
+          npx playwright install --with-deps chromium
+          BASE=http://localhost:3000 MAILPIT=http://localhost:8025 SHOTS=e2e/screenshots node e2e/smoke.mjs
+      - name: Screenshots and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-smoke
+          path: |
+            frontend/e2e/screenshots
+            api.log
+            web.log
+
+  secrets:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Secret scan (gitleaks, whole history)
+        run: |
+          docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.21.2 git /repo --redact --no-banner
+
+  containers:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    needs: [backend, frontend]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build images from scratch (no .env present)
+        run: |
+          docker build --pull --no-cache -t makaan24-api:ci backend
+          docker build --pull --no-cache -t makaan24-web:ci \
+            --build-arg NEXT_PUBLIC_API_URL=https://staging.invalid/api \
+            --build-arg NEXT_PUBLIC_SITE_URL=https://staging.invalid frontend
+      - name: Image scan (Trivy, HIGH/CRITICAL with a fix available)
+        run: |
+          for img in makaan24-api:ci makaan24-web:ci; do
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.58.1 image \
+              --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress "$img"
+          done
+      - name: Compose smoke test (isolated project, throw-away volumes)
+        run: |
+          cat > .env <<ENV
+          DOMAIN=localhost
+          POSTGRES_PASSWORD=ci-$(openssl rand -hex 12)
+          INTERNAL_API_KEY=$(openssl rand -hex 32)
+          ENV
+          cp backend/.env.example backend/.env.production
+          {
+            echo "APP_ENV=staging"
+            echo "JWT_SECRET=$(openssl rand -hex 32)"
+            echo "MFA_ENCRYPTION_KEY=$(openssl rand -hex 32)"
+            echo "MEDIA_SIGNING_KEY=$(openssl rand -hex 32)"
+            echo "SMTP_URL=smtp://localhost:1025"
+            echo "COOKIE_SECURE=true"
+          } >> backend/.env.production
+          docker compose -p makaan24-ci up -d --build --wait --wait-timeout 240 db api web
+          docker compose -p makaan24-ci exec -T api wget -qO- http://127.0.0.1:3001/api/health/ready
+          docker compose -p makaan24-ci exec -T web wget -qO- http://127.0.0.1:3000/impressum/ > /dev/null
+      - name: Upgrade test (restart keeps data)
+        run: |
+          docker compose -p makaan24-ci restart api
+          sleep 15
+          docker compose -p makaan24-ci exec -T api wget -qO- http://127.0.0.1:3001/api/health/ready
+      - name: Logs on failure
+        if: failure()
+        run: docker compose -p makaan24-ci logs --no-color --tail 200
+      - name: Tear down
+        if: always()
+        run: docker compose -p makaan24-ci down -v

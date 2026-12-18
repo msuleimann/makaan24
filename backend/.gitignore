@@ -1,0 +1,9 @@
+node_modules/
+dist/
+uploads/
+coverage/
+src/generated/
+.env
+.env.*
+!.env.example
+*.tsbuildinfo
