@@ -85,8 +85,22 @@ Returning Arabic-speaking visitor, 390×844 phone, CPU 4× slower, 150 ms RTT, 1
 | Detail | 608 ms / 608 ms / 0.388 | 636 ms / 636 ms / 0.013 | 402 → 446 KB |
 
 After batch 3 (same settings, median of 5): home 640 / 2560 / 0.002 (444 KB), search 584 / 2924 / 0.000 (461 KB),
-detail 752 / 752 / 0.013 (464 KB). Search LCP is ~200 ms later than after batch 1 (more UI on the page: comparison,
-map toggle, data saver); still well within "good" CLS, but worth watching on real devices.
+detail 752 / 752 / 0.013 (464 KB).
+
+Final (server-rendered first results, fonts by unicode-range, no duplicate count request; same settings, median of 5):
+
+| Page | FCP | LCP | CLS | Transfer | Requests |
+|---|---|---|---|---|---|
+| Home | 712 ms | **804 ms** (was 2400) | 0.002 | 418 KB | 35 |
+| Search | 648 ms | **1100 ms** (was 2464) | 0.001 | 434 KB | 38 |
+| Detail | 744 ms | 744 ms | 0.013 | 433 KB | 42 |
+
+What changed: the web server sends the first results (home: latest listings + cities) with the HTML, so photos no
+longer wait for ~2 s of JavaScript; the saved market is a cookie too, so the server redirects `/search/` to it instead
+of the browser showing "all" first. The static app build keeps loading in the browser (starts the request as soon as
+the page code loads). Font subsets now load only when the text needs them (the per-subset fontsource files had no
+`unicode-range`, so every page downloaded Latin and Latin-Extended faces). Save and compare buttons stay disabled
+until the page is interactive instead of ignoring early taps.
 
 Layout shift is essentially gone. Pages are now rendered per request (strict CSP nonce), which costs a few ms of FCP.
 Not measured: real devices, real Syrian/European networks.

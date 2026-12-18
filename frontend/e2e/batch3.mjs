@@ -190,6 +190,8 @@ await step('data saver: small first photo only, the rest on request; setting is 
   await page.getByRole('button', { name: new RegExp(`Alle ${many.images.length} Fotos laden`) }).click();
   await page.waitForFunction((n) => document.querySelectorAll('[role=region][aria-label^="Fotogalerie"] img').length >= n, many.images.length);
   await page.reload();
+  // The saved choice is applied right after the page becomes interactive.
+  await page.waitForFunction(() => document.querySelector('input[type=checkbox]:checked') && document.documentElement.hasAttribute('data-saver'), null, { timeout: 10000 }).catch(() => {});
   assert(await page.getByLabel('Datensparmodus').isChecked(), 'setting not remembered');
   await ctx.close();
 });

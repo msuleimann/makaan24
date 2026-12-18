@@ -8,7 +8,7 @@ first deployment, creating the first admin, backups ([BACKUP.md](docs/launch/BAC
 Short version:
 
 ```bash
-cp .env.production.example .env                    # DOMAIN, POSTGRES_PASSWORD, SEO_INDEXING
+cp .env.production.example .env                    # DOMAIN, POSTGRES_PASSWORD, INTERNAL_API_KEY, SEO_INDEXING
 cp backend/.env.example backend/.env.production     # APP_ENV=staging|production, secrets, SMTP, OPERATOR_*
 docker compose up -d --build
 curl -fsS https://$DOMAIN/api/health/ready

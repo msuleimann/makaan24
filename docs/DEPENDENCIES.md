@@ -15,6 +15,9 @@ Nothing here claims availability in a country where it was not tested.
 | WhatsApp (wa.me links) | optional contact, only with the advertiser's consent | – | messaging inside Makaan24 always works | – |
 | Capacitor / app stores | mobile apps | `capacitor.config.ts` | web/PWA works without them | developer accounts, store review, privacy labels |
 
+Server rendering: the web server needs the API on the internal network (`INTERNAL_API_URL`, `INTERNAL_API_KEY`).
+If the API answers slowly (> 2.5 s) or fails, home and search pages are sent without data and load in the browser.
+
 Shared caches: the service worker caches only public pages and unsigned public photos; messages, admin, account,
 alerts and draft-photo URLs are never cached and caches are cleared on logout (`frontend/public/sw.js`).
 The static app build (`BUILD_TARGET=app`) has no server features: listing detail uses `/property/?id=`, the CSP is

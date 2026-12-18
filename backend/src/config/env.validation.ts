@@ -16,6 +16,8 @@ export interface AppEnv {
   MFA_ENCRYPTION_KEY: string;
   /** Key for signing private media URLs. */
   MEDIA_SIGNING_KEY: string;
+  /** Shared with the web server: its server-side requests may name the visitor's IP for rate limiting. */
+  INTERNAL_API_KEY: string;
   CORS_ORIGINS: string[];
   WEB_URL: string;
   /** Public base URL of this API (for links in mails, e.g. one-click unsubscribe). Default: WEB_URL + /api. */
@@ -105,6 +107,7 @@ export function validateEnv(raw: Record<string, unknown>): AppEnv {
     REFRESH_TOKEN_TTL_DAYS: num('REFRESH_TOKEN_TTL_DAYS', 30),
     MFA_ENCRYPTION_KEY: secret('MFA_ENCRYPTION_KEY'),
     MEDIA_SIGNING_KEY: secret('MEDIA_SIGNING_KEY'),
+    INTERNAL_API_KEY: secret('INTERNAL_API_KEY'),
     CORS_ORIGINS: Array.from(new Set([...origins, ...DEFAULT_APP_ORIGINS])),
     WEB_URL: webUrl,
     API_PUBLIC_URL: str('API_PUBLIC_URL', `${webUrl}/api`).replace(/\/$/, ''),

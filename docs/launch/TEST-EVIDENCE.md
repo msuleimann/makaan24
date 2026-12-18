@@ -22,7 +22,7 @@ Environment: Linux sandbox, Node 22.23, PostgreSQL 16 (local), Chromium (Playwri
 | Check | Result |
 |---|---|
 | Backend unit tests | 43/43 |
-| Backend e2e on `makaan24_test` | 52/52 (incl. places/markets, permissions, map area, price history, alerts, advertiser stats, image copies) |
+| Backend e2e on `makaan24_test` | 53/53 (incl. places/markets, permissions, map area, price history, alerts, advertiser stats, image copies) |
 | ESLint backend + frontend, `tsc` frontend | clean |
 | Web build (standalone) + app build (static export) | both ✅ |
 | `e2e/journeys.mjs` – Berlin→Mezzeh and Syria→Berlin journeys, shared link on a German device, language switch keeps search, back keeps scroll, contact bar, axe at 360/390/768/1440 light/dark ar/de/en, empty state | 12/12 |

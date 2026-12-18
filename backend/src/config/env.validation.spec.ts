@@ -2,7 +2,7 @@ import { validateEnv } from './env.validation';
 
 describe('validateEnv', () => {
   const base = { DATABASE_URL: 'postgresql://u:p@localhost:5432/db' };
-  const strong = { JWT_SECRET: 'a'.repeat(40), MFA_ENCRYPTION_KEY: 'b'.repeat(40), MEDIA_SIGNING_KEY: 'c'.repeat(40), SMTP_URL: 'smtps://user:pw@mail.example.com:465', PAYMENT_WEBHOOK_SECRET: 'd'.repeat(40) };
+  const strong = { JWT_SECRET: 'a'.repeat(40), MFA_ENCRYPTION_KEY: 'b'.repeat(40), MEDIA_SIGNING_KEY: 'c'.repeat(40), INTERNAL_API_KEY: 'e'.repeat(40), SMTP_URL: 'smtps://user:pw@mail.example.com:465', PAYMENT_WEBHOOK_SECRET: 'd'.repeat(40) };
 
   it('applies safe defaults in development', () => {
     const env = validateEnv({ ...base });

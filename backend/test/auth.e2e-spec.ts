@@ -62,6 +62,30 @@ describe('Authentication & account security (e2e)', () => {
     }
   });
 
+  it('server-side requests from the web server are limited per visitor only with the internal key', async () => {
+    process.env.TEST_THROTTLE = '1';
+    process.env.INTERNAL_API_KEY = 'k'.repeat(40);
+    const login = (headers: Record<string, string>) =>
+      ctx.http().post('/api/auth/login').set(headers).send({ email: `rl2-${ctx.stamp}@test.local`, password: 'Falsch-123456' });
+    const internal = (ip: string) => ({ 'x-m24-internal-key': 'k'.repeat(40), 'x-m24-client-ip': ip });
+    try {
+      const a: number[] = [];
+      for (let i = 0; i < 11; i++) a.push((await login(internal('10.9.0.1'))).status);
+      expect(a.slice(0, 10).every((s) => s === 401)).toBe(true);
+      expect(a[10]).toBe(429);
+      // Another visitor behind the same web server has their own limit.
+      expect((await login(internal('10.9.0.2'))).status).toBe(401);
+      // Without the right key the visitor header is ignored: the request counts for the connecting address.
+      const forged: number[] = [];
+      for (let i = 0; i < 11; i++) forged.push((await login({ 'x-m24-internal-key': 'x'.repeat(40), 'x-m24-client-ip': `10.9.1.${i}` })).status);
+      expect(forged).toContain(429);
+      expect((await login(internal('not-an-ip'))).status).toBe(429);
+    } finally {
+      delete process.env.TEST_THROTTLE;
+      delete process.env.INTERNAL_API_KEY;
+    }
+  });
+
   it('rejects wrong passwords with a generic error', async () => {
     const u = await verifiedUser(ctx, 'wrongpw');
     const a = await ctx.http().post('/api/auth/login').send({ email: u.email, password: 'Falsch-123456' }).expect(401);

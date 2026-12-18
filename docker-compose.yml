@@ -34,6 +34,7 @@ services:
       PUBLIC_URL: https://${DOMAIN}
       CORS_ORIGINS: https://${DOMAIN},capacitor://localhost,https://localhost
       UPLOAD_DIR: /app/uploads
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?set INTERNAL_API_KEY in .env}
     volumes:
       - uploads:/app/uploads
 
@@ -51,6 +52,7 @@ services:
         condition: service_healthy
     environment:
       INTERNAL_API_URL: http://api:3001/api
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?set INTERNAL_API_KEY in .env}
       NEXT_PUBLIC_SITE_URL: https://${DOMAIN}
       SEO_INDEXING: ${SEO_INDEXING:-false}
 

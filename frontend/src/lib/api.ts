@@ -1,4 +1,5 @@
 import { isNativeApp } from './platform';
+import { toQuery } from './query';
 import { secureStore } from './secure-store';
 import type { AdvertiserStats, Conversation, MapPoint, ConversationSummary, ListingAction, Names, Paginated, PlaceSuggestion, Property, PropertyImage, PropertyInput, PublicConfig, SearchParams, User } from './types';
 
@@ -93,15 +94,6 @@ async function request<T>(path: string, init: RequestInit & { retry?: boolean } 
 }
 
 const json = (method: string, body?: unknown): RequestInit => ({ method, body: body === undefined ? undefined : JSON.stringify(body) });
-
-function toQuery(params: object) {
-  const q = new URLSearchParams();
-  Object.entries(params).forEach(([k, v]) => {
-    if (v !== undefined && v !== null && v !== '') q.set(k, String(v));
-  });
-  const s = q.toString();
-  return s ? `?${s}` : '';
-}
 
 export type LoginResult = { user: User } | { mfaRequired: true; mfaToken: string };
 

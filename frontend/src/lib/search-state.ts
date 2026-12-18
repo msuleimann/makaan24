@@ -1,4 +1,4 @@
-import { countryOfPlace, currenciesFor, isMarket, MARKETS } from './market';
+import { countryOfPlace, currenciesFor, isMarket, MARKETS } from './markets';
 import { parseLocalNumber } from './numbers';
 import type { Currency, SearchParams } from './types';
 

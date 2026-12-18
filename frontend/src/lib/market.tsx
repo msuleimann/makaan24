@@ -1,49 +1,53 @@
 'use client';
 
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import type { CountryCode, Currency } from './types';
 
-/**
- * The property market the user browses (Syria, Germany or all). It is a preference only:
- * never derived from IP, phone number or device language, and explicit link parameters always win.
- * Mirrors backend src/places/markets.ts (checked by the journey test).
- */
-export type MarketCode = 'SY' | 'DE';
-export type Market = MarketCode | 'ALL';
-export const MARKETS: Record<MarketCode, { currencies: Currency[]; postalCode: boolean }> = {
-  SY: { currencies: ['USD', 'SYP'], postalCode: false },
-  DE: { currencies: ['EUR'], postalCode: true },
-};
-export const MARKET_CODES = Object.keys(MARKETS) as MarketCode[];
-export const isMarket = (c: string | null | undefined): c is MarketCode => !!c && c in MARKETS;
-export const currenciesFor = (country: string | null | undefined): Currency[] => (isMarket(country) ? MARKETS[country].currencies : ['USD', 'EUR', 'SYP']);
-export const countryOfPlace = (key: string | null | undefined): CountryCode | undefined => {
-  const c = key?.slice(0, 2).toUpperCase();
-  return isMarket(c) ? c : undefined;
-};
+export * from './markets';
+import { isMarket, type Market } from './markets';
 
 const KEY = 'makaan24.market';
-const MarketContext = createContext<{ market: Market; setMarket: (m: Market) => void } | null>(null);
+/** Also kept in a cookie so the web server can apply the preference to /search/ before sending the page. */
+const COOKIE = 'm24_market';
+function rememberCookie(m: Market) {
+  try {
+    document.cookie = `${COOKIE}=${m}; Path=/; Max-Age=31536000; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`;
+  } catch {
+    /* ignore */
+  }
+}
+/** `ready`: the saved preference has been read (before that, `market` is the default 'ALL'). */
+const MarketContext = createContext<{ market: Market; ready: boolean; setMarket: (m: Market) => void } | null>(null);
+
+/** The market saved on this device, or 'ALL'. Safe to call outside React (browser only). */
+export function savedMarket(): Market {
+  try {
+    const saved = localStorage.getItem(KEY);
+    if (saved === 'ALL' || isMarket(saved)) return saved;
+  } catch {
+    /* storage unavailable */
+  }
+  return 'ALL';
+}
 
 export function MarketProvider({ children }: { children: ReactNode }) {
   const [market, setState] = useState<Market>('ALL');
+  const [ready, setReady] = useState(false);
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem(KEY);
-      if (saved === 'ALL' || isMarket(saved)) setState(saved);
-    } catch {
-      /* storage unavailable */
-    }
+    const saved = savedMarket();
+    setState(saved);
+    rememberCookie(saved);
+    setReady(true);
   }, []);
   const setMarket = useCallback((m: Market) => {
     setState(m);
+    rememberCookie(m);
     try {
       localStorage.setItem(KEY, m);
     } catch {
       /* ignore */
     }
   }, []);
-  const value = useMemo(() => ({ market, setMarket }), [market, setMarket]);
+  const value = useMemo(() => ({ market, ready, setMarket }), [market, ready, setMarket]);
   return <MarketContext.Provider value={value}>{children}</MarketContext.Provider>;
 }
 

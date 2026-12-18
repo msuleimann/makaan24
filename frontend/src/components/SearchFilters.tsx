@@ -5,7 +5,7 @@ import { useI18n } from '@/i18n';
 import { api } from '@/lib/api';
 import { currenciesFor, isMarket, MARKET_CODES, MARKETS } from '@/lib/market';
 import { plural } from '@/lib/plural';
-import { changeCountry, impliedCurrency, toApi, validate, type Filters, type RemovedField } from '@/lib/search-state';
+import { changeCountry, impliedCurrency, toApi, toQueryString, validate, type Filters, type RemovedField } from '@/lib/search-state';
 import { PROPERTY_TYPES } from '@/lib/types';
 import PlaceInput from './PlaceInput';
 
@@ -18,11 +18,17 @@ export default function SearchFilters({
   onApply,
   onReset,
   idPrefix = 'f',
+  appliedTotal,
 }: {
   initial: Filters;
   onApply: (f: Filters, removed: RemovedField[]) => void;
   onReset: () => void;
   idPrefix?: string;
+  /**
+   * Result count of the applied filters, reused while the draft is unchanged: a number when the page has it,
+   * null while the page is still loading it (then no own request), undefined when the page does not provide it.
+   */
+  appliedTotal?: number | null;
 }) {
   const { dict, fmt } = useI18n();
   const t = dict.ux.filters;
@@ -36,8 +42,11 @@ export default function SearchFilters({
   useEffect(() => setDraft(initial), [initial]);
 
   // Live result count for the draft (debounced), so the button tells what will happen.
+  const unchanged = toQueryString({ ...draft, page: undefined, sort: undefined }) === toQueryString({ ...initial, page: undefined, sort: undefined });
   useEffect(() => {
     if (!valid) return setCount(null);
+    // No extra request on page load: the page already knows how many results the applied filters have.
+    if (unchanged && appliedTotal !== undefined) return setCount(appliedTotal);
     let live = true;
     setCount(null);
     const timer = setTimeout(() => {
@@ -50,7 +59,7 @@ export default function SearchFilters({
       live = false;
       clearTimeout(timer);
     };
-  }, [draft, valid]);
+  }, [draft, valid, unchanged, appliedTotal]);
 
   const set = (k: keyof Filters, v: string | undefined) => setDraft((d) => ({ ...d, [k]: v || undefined, page: undefined }));
   const country = draft.country;

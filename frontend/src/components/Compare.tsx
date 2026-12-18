@@ -7,6 +7,7 @@ import { FiCheck, FiColumns, FiPlus } from 'react-icons/fi';
 import { useI18n } from '@/i18n';
 import { COMPARE_MAX, useCompare } from '@/lib/compare';
 import { plural } from '@/lib/plural';
+import { useHydrated } from '@/lib/use-hydrated';
 
 /** Adds or removes a listing from the comparison (kept on this device). */
 export function CompareButton({ id, title, variant = 'card' }: { id: string; title: string; variant?: 'card' | 'inline' }) {
@@ -14,6 +15,7 @@ export function CompareButton({ id, title, variant = 'card' }: { id: string; tit
   const t = dict.ux.compare;
   const { ids, toggle } = useCompare();
   const [full, setFull] = useState(false);
+  const hydrated = useHydrated();
   const on = ids.includes(id);
   const click = () => setFull(toggle(id) === 'full');
   const Icon = on ? FiCheck : FiPlus;
@@ -22,12 +24,13 @@ export function CompareButton({ id, title, variant = 'card' }: { id: string; tit
       <button
         type="button"
         onClick={click}
+        disabled={!hydrated}
         aria-pressed={on}
         aria-label={fmt(on ? t.removeAria : t.addAria, { title })}
         className={
           variant === 'inline'
             ? 'btn-secondary'
-            : `inline-flex min-h-[44px] items-center gap-1.5 rounded-lg pe-2 text-sm font-medium ${on ? 'text-brand-600 dark:text-brand-300' : 'text-slate-700 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-50'}`
+            : `inline-flex min-h-[44px] items-center gap-1.5 rounded-lg pe-2 text-sm font-medium disabled:opacity-60 ${on ? 'text-brand-600 dark:text-brand-300' : 'text-slate-700 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-50'}`
         }
       >
         <Icon className="h-4 w-4" aria-hidden />

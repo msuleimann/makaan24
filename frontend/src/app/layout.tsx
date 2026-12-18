@@ -45,6 +45,14 @@ async function serverLocale(): Promise<L> {
   return (LOCALES as readonly string[]).includes(accept) ? (accept as L) : defaultLocale;
 }
 
+const apiOrigin = (() => {
+  try {
+    return new URL(process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api').origin;
+  } catch {
+    return '';
+  }
+})();
+
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   // Web build: render per request so every response carries a fresh CSP nonce (see middleware.web.ts).
   const web = process.env.NEXT_PUBLIC_BUILD_TARGET === 'web';
@@ -58,6 +66,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {/* Applies saved language/theme before first paint; must be synchronous to avoid a flash (external file, allowed by the CSP nonce). */}
         {/* eslint-disable-next-line @next/next/no-sync-scripts */}
         <script src="/boot.js" nonce={nonce} />
+        {/* Open the connection to the API early: results and photos come from there (two pools: credentialed fetch, anonymous images). */}
+        {apiOrigin && <link rel="preconnect" href={apiOrigin} crossOrigin="use-credentials" />}
+        {apiOrigin && <link rel="preconnect" href={apiOrigin} />}
       </head>
       <body>
         <AppShell initialLocale={locale}>{children}</AppShell>

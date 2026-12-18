@@ -181,6 +181,7 @@ jobs:
           cat > .env <<ENV
           DOMAIN=localhost
           POSTGRES_PASSWORD=ci-$(openssl rand -hex 12)
+          INTERNAL_API_KEY=$(openssl rand -hex 32)
           ENV
           cp backend/.env.example backend/.env.production
           {

@@ -1,9 +1,9 @@
 /* Fonts are self-hosted (no requests to Google). Latin: IBM Plex Sans; Arabic: IBM Plex Sans Arabic. */
-@import '@fontsource/ibm-plex-sans/latin-400.css';
-@import '@fontsource/ibm-plex-sans/latin-500.css';
-@import '@fontsource/ibm-plex-sans/latin-600.css';
-@import '@fontsource/ibm-plex-sans/latin-ext-400.css';
-@import '@fontsource/ibm-plex-sans/latin-ext-600.css';
+/* Combined files: each subset has its unicode-range, so a page downloads only the subsets its text needs
+   (the per-subset files have no unicode-range and are always downloaded together). */
+@import '@fontsource/ibm-plex-sans/400.css';
+@import '@fontsource/ibm-plex-sans/500.css';
+@import '@fontsource/ibm-plex-sans/600.css';
 @import '@fontsource/ibm-plex-sans-arabic/400.css';
 @import '@fontsource/ibm-plex-sans-arabic/500.css';
 @import '@fontsource/ibm-plex-sans-arabic/600.css';
