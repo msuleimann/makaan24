@@ -21,7 +21,8 @@ RUN npm run build
 FROM node:22-alpine
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
 WORKDIR /app
-RUN apk add --no-cache tini
+# Pull Alpine security fixes that are newer than the base image (for example busybox).
+RUN apk upgrade --no-cache && apk add --no-cache tini
 # npm, npx and corepack are only needed to build. Removing them from the runtime image
 # drops their bundled dependencies (for example node-tar), which the scanner flags.
 RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
