@@ -22,7 +22,7 @@ Environment: Linux sandbox, Node 22.23, PostgreSQL 16 (local), Chromium (Playwri
 | Check | Result |
 |---|---|
 | Backend unit tests | 43/43 |
-| Backend e2e on `makaan24_test` | 53/53 (incl. places/markets, permissions, map area, price history, alerts, advertiser stats, image copies) |
+| Backend e2e on `makaan24_test` | 54/54 (incl. places/markets, permissions, map area, price history, alerts, advertiser stats, image copies) |
 | ESLint backend + frontend, `tsc` frontend | clean |
 | Web build (standalone) + app build (static export) | both ✅ |
 | `e2e/journeys.mjs` – Berlin→Mezzeh and Syria→Berlin journeys, shared link on a German device, language switch keeps search, back keeps scroll, contact bar, axe at 360/390/768/1440 light/dark ar/de/en, empty state | 12/12 |
@@ -32,6 +32,13 @@ Environment: Linux sandbox, Node 22.23, PostgreSQL 16 (local), Chromium (Playwri
 | `e2e/targets.mjs` – all interactive elements ≥ 44 px, 7 pages, ar + de, 390 px | ✅ |
 | `e2e/app-static.mjs` – static app build served from `out/`: shared link, `/property/?id=`, comparison, map | 4/4 |
 | Performance | see design/DESIGN-SYSTEM.md |
+
+Observed once and not reproduced (1 failure in 7 runs of `journeys.mjs`, 2026-12-18): the shared-link step counted 2
+cards where the API returned 1. A direct reproduction and 6 further runs passed; the step now saves a screenshot and
+both ID lists if it happens again.
+
+Fixed with a regression test: a tap on "save" made before the saved list had loaded was undone when the (older) list
+arrived. `batch2.mjs` delays that answer on purpose; the old code fails, the fix passes.
 
 Map tiles could not be loaded in this sandbox (network policy); markers, popups, keyboard use and the area filter were
 tested without tiles.

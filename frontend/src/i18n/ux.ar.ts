@@ -201,6 +201,8 @@ const ux: UxDictionary = {
     privateAdvertiser: 'معلن خاص',
     commercialAdvertiser: 'مكتب عقاري',
     verified: 'مكتب موثّق',
+    verifiedNote: 'راجع فريق Makaan24 بيانات الشركة{date}. هذا ليس فحصًا للعقار نفسه.',
+    verifiedOn: ' بتاريخ {date}',
     message: 'رسالة',
     call: 'اتصال',
     contact: 'تواصل',

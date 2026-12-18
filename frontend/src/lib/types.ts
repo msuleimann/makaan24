@@ -60,6 +60,7 @@ export interface Advertiser {
     vatId: string | null;
     licenseInfo: string | null;
     verified: boolean;
+    verifiedAt?: string | null;
   };
 }
 
@@ -109,6 +110,8 @@ export interface Property {
   lngApprox: number | null;
   /** Map position: rounded own position, or the district/city centre (never the address). */
   map?: MapPosition | null;
+  /** Moderation queue only: facts for the reviewer (no verdict). */
+  review?: { duplicates: { id: string; title: string; status: PropertyStatus }[]; accountCreatedAt: string | null; ownerRejected: number };
   /** Recorded price changes after publication (detail only). */
   priceHistory?: PriceChange[];
   energy: null | { certificateType: EnergyCertificateType; value: number | null; valueElectricity?: number | null; carrier: string | null; class: string | null };

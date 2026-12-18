@@ -90,6 +90,11 @@ await step('shared link opens the same search on a German device (explicit link 
   assert(new URL(page.url()).searchParams.get('country') === 'SY', 'saved market overrode the link');
   const ids = await cardIds(page);
   const expected = await apiIds('place=sy-damascus-mezzeh&purpose=SALE&currency=USD&maxPrice=80000');
+  if (ids.length !== expected.length) {
+    // Diagnostics for an intermittent mismatch seen once (2026-12-18): what was shown vs. what the API returns.
+    await page.screenshot({ path: `${SHOTS}/FAILED-shared-link.png`, fullPage: true });
+    console.log('   shown:', ids.join(' '), '\n   api:', expected.join(' '), '\n   url:', page.url());
+  }
   assert(ids.length === expected.length, `German device shows ${ids.length}, expected ${expected.length}`);
   await page.getByRole('heading', { level: 1, name: 'Mezzeh' }).waitFor();
   await page.screenshot({ path: `${SHOTS}/2-shared-link-de.png`, fullPage: true });

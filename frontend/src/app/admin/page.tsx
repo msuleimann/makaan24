@@ -56,7 +56,7 @@ function DecisionDialog({ pending, onClose, onDone }: { pending: Pending | null;
 }
 
 function Admin() {
-  const { dict } = useI18n();
+  const { dict, fmt } = useI18n();
   const { user } = useAuth();
   const [tab, setTab] = useState<Tab>('dashboard');
   // Data is kept together with the tab it belongs to, so switching tabs never renders one tab's data with another's view.
@@ -141,7 +141,33 @@ function Admin() {
                   <span className="text-sm">{formatPrice(p.price, p.currency, locale)} · {p.city}</span>
                 </div>
                 <p className="line-clamp-3 text-sm text-slate-700 dark:text-slate-300" dir="auto">{p.description}</p>
-                {!!p.reviewFlags?.length && <p className="text-sm"><strong>{dict.admin.flags}:</strong> {p.reviewFlags.map((f) => dict.admin.flagNames[f] ?? f).join(', ')}</p>}
+                {!!p.reviewFlags?.length && (
+                  <div className="space-y-1 rounded-lg border border-warning-300 bg-warning-50 p-3 text-sm dark:border-slate-700 dark:bg-slate-900">
+                    <p><strong>{dict.admin.flags}</strong> <span className="text-slate-600 dark:text-slate-400">– {dict.admin.reviewNote}</span></p>
+                    <ul className="list-disc space-y-0.5 ps-5">
+                      {p.reviewFlags.map((f) => (
+                        <li key={f}><span className="font-medium">{dict.admin.flagNames[f] ?? f}:</span> {dict.admin.flagHelp[f] ?? ''}</li>
+                      ))}
+                    </ul>
+                    {!!p.review?.duplicates.length && (
+                      <div>
+                        <p>{dict.admin.sameText}</p>
+                        <ul className="ps-5">
+                          {p.review.duplicates.map((d) => (
+                            <li key={d.id}><Link className="link inline-flex min-h-[44px] items-center" href={`/property/?id=${d.id}`} dir="auto">{d.title}</Link> <span className="text-xs">({dict.statuses[d.status] ?? d.status})</span></li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </div>
+                )}
+                {p.review && (
+                  <p className="text-xs text-slate-600 dark:text-slate-400">
+                    {p.review.accountCreatedAt && fmt(dict.admin.accountAge, { date: formatDate(p.review.accountCreatedAt, locale) })}
+                    {' · '}
+                    {fmt(dict.admin.ownerRejected, { n: p.review.ownerRejected })}
+                  </p>
+                )}
                 <div className="flex gap-2">
                   <button type="button" className="btn-primary !min-h-[44px] !py-1.5" onClick={() => act(() => api.admin.moderate(p.id, 'approve'))}>{dict.admin.approve}</button>
                   <button type="button" className="btn-secondary !min-h-[44px] !py-1.5" onClick={() => confirm(dict.admin.reject, (r) => api.admin.moderate(p.id, 'reject', r))}>{dict.admin.reject}</button>

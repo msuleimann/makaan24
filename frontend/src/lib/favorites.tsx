@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from './api';
 import { useAuth } from './auth';
 
@@ -10,10 +10,23 @@ const Ctx = createContext<{ ids: Set<string>; toggle: (id: string) => Promise<bo
 export function FavoritesProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const [ids, setIds] = useState<Set<string>>(new Set());
+  // Taps made in this session: they win over a list from the server that was requested before them
+  // (a tap on a slow phone before the list arrived must not be undone by it).
+  const local = useRef(new Map<string, boolean>());
+  const apply = (base: Iterable<string>) => {
+    const s = new Set(base);
+    for (const [id, on] of local.current) on ? s.add(id) : s.delete(id);
+    return s;
+  };
 
   useEffect(() => {
+    local.current.clear();
     if (!user) return setIds(new Set());
-    api.favoriteIds().then((r) => setIds(new Set(r))).catch(() => {});
+    let live = true;
+    api.favoriteIds().then((r) => live && setIds(apply(r))).catch(() => {});
+    return () => {
+      live = false;
+    };
   }, [user]);
 
   /** Returns false when the user must log in first. Optimistic, rolled back on error. */
@@ -21,14 +34,13 @@ export function FavoritesProvider({ children }: { children: ReactNode }) {
     async (id: string) => {
       if (!user) return false;
       const had = ids.has(id);
-      const next = new Set(ids);
-      if (had) next.delete(id);
-      else next.add(id);
-      setIds(next);
+      local.current.set(id, !had);
+      setIds((prev) => apply(prev));
       try {
         await (had ? api.removeFavorite(id) : api.addFavorite(id));
       } catch {
-        setIds(ids);
+        local.current.set(id, had);
+        setIds((prev) => apply(prev));
       }
       return true;
     },

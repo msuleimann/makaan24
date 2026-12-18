@@ -165,11 +165,16 @@ await step('favourites: save from the result card, appears under Favourites', as
   const page = await ctx.newPage();
   current = page;
   await uiLogin(page, other.email);
+  // Slow phone: the saved list arrives after the tap. The tap must win (regression test for a race).
+  // Request reaches the server at once (before the tap); only the answer is late.
+  await page.route('**/api/favorites/ids', async (r) => { const res = await r.fetch(); await new Promise((ok) => setTimeout(ok, 2500)); await r.fulfill({ response: res }); });
   await page.goto(`${BASE}/search/?country=SY&place=sy-damascus-mezzeh`);
   const first = page.locator('article').first();
   const title = await first.locator('h3').innerText();
   await first.getByRole('button', { name: /merken/ }).click();
   await first.getByRole('button', { name: /nicht mehr merken/ }).waitFor();
+  await page.waitForTimeout(3000); // the delayed list has arrived by now
+  assert(await first.getByRole('button', { name: /nicht mehr merken/ }).isVisible(), 'tap undone by the late list');
   await page.goto(BASE + '/favorites/');
   await page.getByText(title).first().waitFor();
   await ctx.close();

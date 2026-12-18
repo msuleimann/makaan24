@@ -288,6 +288,11 @@ export default function PropertyView({ initial }: { initial: Property }) {
               <p className="mt-1 flex flex-wrap items-center gap-2 text-lg font-semibold">
                 {adv.name}
                 {adv.agency?.verified && <span className="rounded-md bg-success-50 px-2 py-0.5 text-xs font-medium text-success-600 dark:bg-slate-800 dark:text-success-300">{t.verified}</span>}
+                {adv.agency?.verified && (
+                  <span className="block w-full text-xs font-normal text-slate-600 dark:text-slate-400">
+                    {fmt(t.verifiedNote, { date: adv.agency.verifiedAt ? fmt(t.verifiedOn, { date: formatDate(adv.agency.verifiedAt, nf) }) : '' })}
+                  </span>
+                )}
               </p>
               {property.publishedAt && <p className="text-sm text-slate-600 dark:text-slate-400">{fmt(dict.property.postedOn, { date: formatDate(property.publishedAt, nf) })}</p>}
             </div>

@@ -203,6 +203,8 @@ const ux = {
     privateAdvertiser: 'Private advertiser',
     commercialAdvertiser: 'Agency',
     verified: 'Verified agency',
+    verifiedNote: 'Company details checked by Makaan24 staff{date}. This is not a review of the property itself.',
+    verifiedOn: ' on {date}',
     message: 'Message',
     call: 'Call',
     contact: 'Contact',

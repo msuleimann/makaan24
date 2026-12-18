@@ -201,6 +201,8 @@ const ux: UxDictionary = {
     privateAdvertiser: 'Privatanbieter',
     commercialAdvertiser: 'Makler / Unternehmen',
     verified: 'Verifiziertes Unternehmen',
+    verifiedNote: 'Unternehmensangaben vom Makaan24-Team geprüft{date}. Das ist keine Prüfung der Immobilie selbst.',
+    verifiedOn: ' am {date}',
     message: 'Nachricht',
     call: 'Anrufen',
     contact: 'Kontakt',

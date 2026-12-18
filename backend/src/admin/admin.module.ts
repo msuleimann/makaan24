@@ -159,7 +159,35 @@ export class AdminService {
       this.prisma.property.findMany({ where, include: LISTING_INCLUDE, orderBy: { updatedAt: 'asc' }, skip: (q.page - 1) * PAGE, take: PAGE }),
       this.prisma.property.count({ where }),
     ]);
-    return { items: rows.map((r) => presentPrivate(r, this.storage, { staff: true })), total, page: q.page, pageSize: PAGE };
+    const context = await this.reviewContext(rows);
+    return { items: rows.map((r) => ({ ...presentPrivate(r, this.storage, { staff: true }), review: context.get(r.id) })), total, page: q.page, pageSize: PAGE };
+  }
+
+  /**
+   * Facts a reviewer needs to judge the signals – never a verdict: listings by other accounts with the
+   * same text (to compare), the account's age and its earlier rejected listings.
+   */
+  private async reviewContext(rows: { id: string; userId: string; contentHash: string | null }[]) {
+    const out = new Map<string, { duplicates: { id: string; title: string; status: PropertyStatus }[]; accountCreatedAt: Date | null; ownerRejected: number }>();
+    const users = [...new Set(rows.map((r) => r.userId))];
+    const [owners, rejected] = await Promise.all([
+      this.prisma.user.findMany({ where: { id: { in: users } }, select: { id: true, createdAt: true } }),
+      Promise.all(users.map(async (u) => [u, await this.prisma.property.count({ where: { userId: u, status: 'REJECTED' } })] as const)),
+    ]);
+    const created = new Map(owners.map((u) => [u.id, u.createdAt]));
+    const rej = new Map(rejected);
+    for (const r of rows) {
+      const duplicates = r.contentHash
+        ? await this.prisma.property.findMany({
+            where: { contentHash: r.contentHash, id: { not: r.id }, userId: { not: r.userId } },
+            select: { id: true, title: true, status: true },
+            orderBy: { createdAt: 'asc' },
+            take: 3,
+          })
+        : [];
+      out.set(r.id, { duplicates, accountCreatedAt: created.get(r.userId) ?? null, ownerRejected: rej.get(r.userId) ?? 0 });
+    }
+    return out;
   }
 
   moderate(actor: AuthUser, id: string, dto: ModerateDto) {

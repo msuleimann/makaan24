@@ -7,7 +7,7 @@ import { StorageService } from '../storage/storage.service';
 export const LISTING_INCLUDE = {
   user: { select: { id: true, name: true, publicPhone: true, role: true } },
   agency: {
-    select: { id: true, name: true, legalName: true, address: true, email: true, phone: true, registerInfo: true, vatId: true, licenseInfo: true, verificationStatus: true },
+    select: { id: true, name: true, legalName: true, address: true, email: true, phone: true, registerInfo: true, vatId: true, licenseInfo: true, verificationStatus: true, verifiedAt: true },
   },
   images: { orderBy: [{ position: 'asc' }, { createdAt: 'asc' }] },
   features: { select: { feature: { select: { id: true, name: true } } } },
@@ -95,6 +95,8 @@ export function presentPublic(p: ListingRow, storage: StorageService) {
             vatId: p.agency!.vatId,
             licenseInfo: p.agency!.licenseInfo,
             verified: p.agency!.verificationStatus === 'VERIFIED',
+            /** When staff checked the company details (the badge says what was checked and when). */
+            verifiedAt: p.agency!.verificationStatus === 'VERIFIED' ? p.agency!.verifiedAt : null,
           }
         : null,
     },

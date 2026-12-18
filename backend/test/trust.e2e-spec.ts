@@ -167,6 +167,28 @@ describe('Reports, appeals, messages, favorites, payments (e2e)', () => {
     await ctx.http().post(`/api/admin/agencies/${a.body.id}/decide`).set(bearer(admin.token)).send({ status: 'VERIFIED', note: 'Handelsregister geprüft' }).expect(200);
     const after = await ctx.http().get(`/api/properties/${p.id}`).expect(200);
     expect(after.body.advertiser.agency.verified).toBe(true);
+    // The badge carries the date of the check, so it can say what was checked and when.
+    expect(new Date(after.body.advertiser.agency.verifiedAt).getTime()).toBeGreaterThan(Date.now() - 60_000);
+    expect(pub.body.advertiser.agency.verifiedAt).toBeNull();
+  });
+
+  it('review queue: signals come with facts for the reviewer (matching listings, account age), never a verdict', async () => {
+    const original = await verifiedUser(ctx, 'origowner');
+    const copier = await verifiedUser(ctx, 'copier');
+    const first = await publishedListing(ctx, original.token);
+    const firstRow = await ctx.prisma.property.findUniqueOrThrow({ where: { id: first.id } });
+    const copy = await publishedListing(ctx, copier.token);
+    // Same text as the first listing (what the duplicate check compares), waiting for review.
+    await ctx.prisma.property.update({ where: { id: copy.id }, data: { contentHash: firstRow.contentHash, status: 'PENDING_REVIEW', reviewFlags: ['duplicate_content'] } });
+    const mod = await staffUser(ctx, 'MODERATOR', 'queuemod');
+    const queue = await ctx.http().get('/api/admin/listings').set(bearer(mod.token)).expect(200);
+    const item = queue.body.items.find((i: { id: string }) => i.id === copy.id);
+    expect(item.reviewFlags).toEqual(['duplicate_content']);
+    expect(item.review.duplicates).toEqual([expect.objectContaining({ id: first.id, status: 'PUBLISHED' })]);
+    expect(item.review.ownerRejected).toBe(0);
+    expect(item.review.accountCreatedAt).toBeTruthy();
+    // Nothing was decided automatically: still waiting for a person.
+    expect(item.status).toBe('PENDING_REVIEW');
   });
 
   it('sandbox payments: idempotent checkout, signed and de-duplicated webhooks, refund', async () => {
