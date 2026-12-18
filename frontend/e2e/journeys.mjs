@@ -67,6 +67,7 @@ await step('Berlin → Mezzeh: search by keyboard, Arabic digits, share link', a
   assert(url.searchParams.get('place') === 'sy-damascus-mezzeh', 'place key missing');
   assert(url.searchParams.get('purpose') === 'SALE', 'purpose missing');
   assert(url.searchParams.get('currency') === 'USD', 'currency missing');
+  assert(url.searchParams.get('maxPrice') === '80000', 'Arabic budget was not normalized for sharing');
   assert(url.searchParams.get('country') === 'SY', 'country missing');
   await page.waitForSelector('article h3 a');
   const shown = await cardIds(page);

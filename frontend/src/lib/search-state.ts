@@ -1,5 +1,5 @@
 import { countryOfPlace, currenciesFor, isMarket, MARKETS } from './markets';
-import { parseLocalNumber } from './numbers';
+import { normalizeNumberInput, parseLocalNumber } from './numbers';
 import type { Currency, SearchParams } from './types';
 
 /**
@@ -11,11 +11,16 @@ export type FilterKey = (typeof FILTER_KEYS)[number];
 export type Filters = Partial<Record<FilterKey, string>>;
 export type RemovedField = 'place' | 'currency' | 'postalCode' | 'price' | 'bbox';
 
+const numericKeys = new Set<FilterKey>(['minPrice', 'maxPrice', 'rooms', 'minArea', 'maxArea', 'page']);
+function queryValue(key: FilterKey, value: string) {
+  return numericKeys.has(key) ? normalizeNumberInput(value) : value;
+}
+
 export function fromParams(params: URLSearchParams): Filters {
   const f: Filters = {};
   for (const k of FILTER_KEYS) {
     const v = params.get(k);
-    if (v) f[k] = v;
+    if (v) f[k] = queryValue(k, v);
   }
   // A place implies its country, also in links that omit it.
   if (f.place && !f.country) f.country = countryOfPlace(f.place);
@@ -24,7 +29,7 @@ export function fromParams(params: URLSearchParams): Filters {
 
 export function toQueryString(f: Filters): string {
   const q = new URLSearchParams();
-  for (const k of FILTER_KEYS) if (f[k]) q.set(k, f[k]!);
+  for (const k of FILTER_KEYS) if (f[k]) q.set(k, queryValue(k, f[k]!));
   return q.toString();
 }
 

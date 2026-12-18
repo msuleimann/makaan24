@@ -64,8 +64,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang={locale} dir={locale === 'ar' ? 'rtl' : 'ltr'} data-default-locale={defaultLocale} suppressHydrationWarning>
       <head>
         {/* Applies saved language/theme before first paint; must be synchronous to avoid a flash (external file, allowed by the CSP nonce). */}
+        {/* Browsers hide the CSP nonce attribute from React after parsing, but retain script.nonce. */}
         {/* eslint-disable-next-line @next/next/no-sync-scripts */}
-        <script src="/boot.js" nonce={nonce} />
+        <script src="/boot.js" nonce={nonce} suppressHydrationWarning />
         {/* Open the connection to the API early: results and photos come from there (two pools: credentialed fetch, anonymous images). */}
         {apiOrigin && <link rel="preconnect" href={apiOrigin} crossOrigin="use-credentials" />}
         {apiOrigin && <link rel="preconnect" href={apiOrigin} />}
