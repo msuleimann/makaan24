@@ -11,6 +11,10 @@ FROM node:22-alpine
 ENV NODE_ENV=production
 WORKDIR /app
 RUN apk add --no-cache tini
+# npm, npx and corepack are only needed to build. Removing them from the runtime image
+# drops their bundled dependencies (for example node-tar), which the scanner flags.
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+    /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
 COPY --from=build --chown=node:node /app/node_modules ./node_modules
 COPY --from=build --chown=node:node /app/dist ./dist
 COPY --from=build --chown=node:node /app/prisma ./prisma
@@ -22,4 +26,5 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
   CMD wget -qO- http://127.0.0.1:3001/api/health || exit 1
 ENTRYPOINT ["/sbin/tini", "--"]
 # Applies pending migrations, makes sure amenities exist, then starts the API.
-CMD ["npm", "run", "start:prod"]
+# Same steps as `npm run start:prod`, without npm (not present in this image).
+CMD ["sh", "-c", "node_modules/.bin/prisma migrate deploy && node dist/seed.js && exec node dist/main"]
